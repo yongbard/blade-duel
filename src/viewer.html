@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>칼 동작 시험</title>
+<style>html,body{margin:0;height:100%;background:#1a1a1c;overflow:hidden;font-family:sans-serif}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+#ui{position:fixed;left:0;right:0;bottom:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button{font-size:16px;padding:12px 16px;border:0;border-radius:8px;background:#8b1e2b;color:#fff}</style>
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+<script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+</head><body><canvas id="c"></canvas><div id="ui"></div>
+<script>
+// 시험용: AI 로 만든 검객(뼈대 심음) + Quaternius UAL 칼 동작. 위치 키는 빼고 회전만 쓴다(몸 비율이 달라서)
+const ANIMS = ['Sword_Idle', 'Sword_Attack', 'Sword_Regular_Combo', 'Sword_Block', 'Roll', 'Sword_Dash'];
+const engine = new BABYLON.Engine(document.getElementById('c'), true);
+const scene = new BABYLON.Scene(engine);
+scene.clearColor = new BABYLON.Color4(0.1, 0.1, 0.11, 1);
+const cam = new BABYLON.ArcRotateCamera('cam', Math.PI / 2 + 0.5, 1.3, 3.6, new BABYLON.Vector3(0, 0.9, 0), scene);
+cam.attachControl(true);
+window.scene = scene;   // 확인용 (콘솔에서 카메라 조정)
+new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0, 1, 0), scene).intensity = 0.7;
+const sun = new BABYLON.DirectionalLight('s', new BABYLON.Vector3(-0.5, -1, 0.6), scene); sun.intensity = 2;
+// 금속이 비칠 주변 환경 (시험용, Babylon 공개 에셋)
+scene.environmentTexture = BABYLON.CubeTexture.CreateFromPrefilteredData('https://assets.babylonjs.com/environments/environmentSpecular.env', scene);
+scene.environmentIntensity = 0.6;
+BABYLON.MeshBuilder.CreateGround('g', { size: 8 }, scene).material = Object.assign(new BABYLON.StandardMaterial('gm', scene), { diffuseColor: new BABYLON.Color3(0.25, 0.24, 0.22) });
+
+(async () => {
+  const groups = {};
+  let cur;
+  const body = await BABYLON.LoadAssetContainerAsync('../data/gen/01_swordsman_rig.glb', scene);
+  body.addAllToScene();
+  const nodes = new Map(body.transformNodes.map(n => [n.name, n]));
+  // 칼: src/blender_sword.py 로 만든 장검. 손잡이 가운데가 원점, 칼날 +Y
+  const swordAsset = await BABYLON.LoadAssetContainerAsync('../data/gen/sword_long.glb', scene);
+  swordAsset.addAllToScene();
+  const sword = new BABYLON.TransformNode('sword', scene);
+  swordAsset.rootNodes[0].parent = sword;
+  const q = new URLSearchParams(location.search);
+  sword.parent = nodes.get('hand_r');
+  const deg = v => new BABYLON.Vector3(...v.split(',').map(d => +d * Math.PI / 180));
+  sword.rotation = deg(q.get('rot') || '0,0,-90');
+  // 막기: UAL 동작은 팔이 옆으로 빠져 있어 손 안 각도로는 못 맞춘다. 매 장면 칼끝이 얼굴 앞을 가로지르는 점을 향하게 한다
+  const guard = new BABYLON.Vector3(...(q.get('guard') || '-0.3,0.75,0.45').split(',').map(Number));  // 가슴 기준 (옆, 위, 앞)
+  const hand = nodes.get('hand_r'), chest = nodes.get('spine_03'), baseRot = sword.rotation.clone();
+  const baseQ = BABYLON.Quaternion.FromEulerVector(baseRot), world = new BABYLON.Quaternion();
+  sword.rotationQuaternion = baseQ.clone();
+  scene.onBeforeRenderObservable.add(() => {
+    let want = baseQ;
+    if (cur === groups.Sword_Block) {
+      hand.computeWorldMatrix(true); chest.computeWorldMatrix(true);
+      const dir = chest.getAbsolutePosition().add(guard).subtract(hand.getAbsolutePosition()).normalize();
+      BABYLON.Quaternion.FromUnitVectorsToRef(BABYLON.Vector3.Up(), dir, world);
+      want = BABYLON.Quaternion.Inverse(hand.absoluteRotationQuaternion).multiply(world);
+    }
+    // 막기에 들고 날 때 칼이 튀지 않게 조금씩 따라간다
+    BABYLON.Quaternion.SlerpToRef(sword.rotationQuaternion, want, 0.3, sword.rotationQuaternion);
+  });
+  sword.position = new BABYLON.Vector3(...(q.get('pos') || '0,0,0').split(',').map(Number));
+  sword.scaling.setAll(1 / (nodes.get('hand_r').absoluteScaling?.x || 1));
+
+  const libs = await Promise.all(['UAL1', 'UAL2'].map(f => BABYLON.LoadAssetContainerAsync(`../data/gen/${f}.glb`, scene)));
+  for (const name of ANIMS) {
+    const src = libs.flatMap(l => l.animationGroups).find(g => g.name === name);
+    if (!src) continue;
+    const g = src.clone(name, t => nodes.get(t.name));
+    if (!q.has('t')) { g.enableBlending = true; g.blendingSpeed = 0.1; }   // 동작이 바뀔 때 섞어서 넘어간다 (멈춘 장면 보기에서는 끔)
+    g.targetedAnimations.filter(t => !t.target || t.animation.targetProperty === 'position').forEach(t => g.removeTargetedAnimation(t.animation));
+    groups[name] = g;
+  }
+  const play = n => { cur?.stop(); cur = groups[n]; cur.start(n === 'Sword_Idle', 1); if (n !== 'Sword_Idle') cur.onAnimationGroupEndObservable.addOnce(() => play('Sword_Idle')); };
+  for (const n of Object.keys(groups)) {
+    const b = document.createElement('button'); b.textContent = n.replace('Sword_', ''); b.onclick = () => play(n);
+    document.getElementById('ui').appendChild(b);
+  }
+  play(q.get('anim') || 'Sword_Idle');
+  if (q.has('t')) { cur.goToFrame(+q.get('t')); cur.pause(); }
+  window.ready = true;
+})();
+engine.runRenderLoop(() => scene.render());
+addEventListener('resize', () => engine.resize());
+</script></body></html>

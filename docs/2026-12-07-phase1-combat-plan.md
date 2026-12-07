@@ -36,7 +36,7 @@
 
 ---
 
-### 과제 1: 프로젝트 뼈대
+### Task 1: 프로젝트 뼈대
 
 파일
 - 만들기: package.json, tsconfig.json, vite.config.ts, .gitignore, .github/workflows/pages.yml, src/index.html, src/main.ts, src/core/rng.ts, src/core/rng.test.ts
@@ -68,7 +68,7 @@ test('0 이상 1 미만', () => {
 - [ ] 8. 파일 옮기기와 README 고치기. npm run typecheck, npm test, npm run build 가 모두 통과
 - [ ] 9. 커밋: "chore: project scaffold"
 
-### 과제 2: 전투 판정 (막기·튕겨내기·피하기·맞기)
+### Task 2: 전투 판정 (막기·튕겨내기·피하기·맞기)
 
 파일
 - 만들기: src/core/combat.ts, src/core/combat.test.ts
@@ -137,7 +137,7 @@ export function setEnemyGuard(d: Duel, on: boolean): void;
 - [ ] 4. npm test → 통과
 - [ ] 5. 커밋: "feat(core): duel judgement — parry, block, dodge, hit"
 
-### 과제 3: 자세 무너짐·일격·목숨·자세 회복
+### Task 3: 자세 무너짐·일격·목숨·자세 회복
 
 파일
 - 고치기: src/core/combat.ts, src/core/combat.test.ts
@@ -160,7 +160,7 @@ export function setEnemyGuard(d: Duel, on: boolean): void;
 - [ ] 4. npm test → 통과
 - [ ] 5. 커밋: "feat(core): posture break, finisher, lives, posture regen"
 
-### 과제 4: 적 정의와 적 AI
+### Task 4: 적 정의와 적 AI
 
 파일
 - 만들기: src/core/enemies.ts, src/core/ai.ts, src/core/ai.test.ts
@@ -202,7 +202,7 @@ AI 규칙
 - [ ] 2. 실패 확인 → 구현 → 통과
 - [ ] 3. 커밋: "feat(core): enemies and enemy AI"
 
-### 과제 5: 판 진행과 로컬 저장
+### Task 5: 판 진행과 로컬 저장
 
 파일
 - 만들기: src/core/run.ts, src/core/run.test.ts, src/core/save.ts, src/core/save.test.ts
@@ -235,7 +235,7 @@ export function recordRun(res: { streak: number; xp: number }, storage?: Storage
 - [ ] 2. 실패 확인 → 구현 → 통과
 - [ ] 3. 커밋: "feat(core): run progression and local save"
 
-### 과제 6: 에셋 파이프라인 정리와 검객 에셋
+### Task 6: 에셋 파이프라인 정리와 검객 에셋
 
 파일
 - 고치기: src/tools/blender_sword.py (무기 두 가지: long = 지금 장검, great = 대도: 칼날 길이 0.9, 폭 0.06, 살짝 휜 날, 긴 손잡이 0.3)
@@ -252,7 +252,7 @@ export function recordRun(res: { streak: number; xp: number }, storage?: Storage
 - [ ] 3. optimize-assets.mjs 작성, npm run assets. 확인: swordsman.glb 1.5MB 이하, 합계 출력. 얼굴을 1024 로 줄인 뒤에도 눈·눈썹이 보이는지 blender_view.py face 로 확인(안 보이면 얼굴만 2048 로 두는 대신 전체 텍스처를 2048 로 하고 크기를 적는다)
 - [ ] 4. 커밋: "feat(assets): character pipeline, swordsman, swords, animations"
 
-### 과제 7: 적 3명·보스·무대 에셋 (사용자 원화 필요)
+### Task 7: 적 3명·보스·무대 에셋 (사용자 원화 필요)
 
 파일
 - 고치기: src/tools/characters.json (적 4명 줄 추가)
@@ -265,7 +265,7 @@ export function recordRun(res: { streak: number; xp: number }, storage?: Storage
 - [ ] 5. npm run assets, 합계 15MB 이하 확인
 - [ ] 6. 커밋: "feat(assets): enemies, general, bamboo backdrop"
 
-### 과제 8: 무대와 싸움꾼 화면
+### Task 8: 무대와 싸움꾼 화면
 
 파일
 - 만들기: src/game/stage.ts, src/game/fighter.ts, src/game/anims.ts
@@ -296,7 +296,7 @@ export const ANIM_HIT: Record<string, number>; // 동작마다 칼이 닿는 순
 - [ ] 3. npm run typecheck, npm test 통과
 - [ ] 4. 커밋: "feat(game): stage and fighter views"
 
-### 과제 9: 입력·전투 루프·화면
+### Task 9: 입력·전투 루프·화면
 
 파일
 - 만들기: src/game/loop.ts, src/game/loop.test.ts, src/ui/hud.ts, src/ui/screens.ts, src/ui/style.css
@@ -327,7 +327,7 @@ export function advance(c: Clock, realDt: number, pending: { kind: Input['kind']
 - [ ] 4. npm run dev 를 띄우고(사용자에게 부탁하거나 허용된 방법으로) Chrome 으로 한 판 해 본다: 튕겨내기·막기·피하기·일격이 사건대로 보이는지, 버튼을 길게 눌러도 글자 선택·확대가 안 생기는지(검토 항목 4), 다른 탭에 갔다 와도 맞아 있지 않은지(검토 항목 1)
 - [ ] 5. 커밋: "feat: playable duel loop, HUD, screens"
 
-### 과제 10: 손맛 연출과 소리
+### Task 10: 손맛 연출과 소리
 
 파일
 - 만들기: src/game/fx.ts, src/sound.ts
@@ -350,7 +350,7 @@ export function advance(c: Clock, realDt: number, pending: { kind: Input['kind']
 - [ ] 3. npm run typecheck, npm test 통과
 - [ ] 4. 커밋: "feat: hit-stop, sparks, finisher slow-mo, synthesized sfx"
 
-### 과제 11: 폰 배포와 손맛 확인
+### Task 11: 폰 배포와 손맛 확인
 
 - [ ] 1. npm run build, dist 크기 15MB 이하 확인
 - [ ] 2. 사용자에게 레포 이름(게임 이름이 정해졌으면 그것)과 GitHub 공개 레포 생성·push 를 묻는다. push 하면 Actions 가 시험·빌드 뒤 Pages 에 올린다는 것도 같이 말한다. 승인 받은 뒤에만 push
