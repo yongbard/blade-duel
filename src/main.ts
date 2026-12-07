@@ -1,7 +1,8 @@
 import { Matrix, MeshoptCompression, Vector3 } from '@babylonjs/core';
 import { createDuel, type Duel, type DuelEvent, step } from './core/combat';
 import { createBrain, think, type Brain } from './core/ai';
-import { type EnemyDef, PLAYER } from './core/enemies';
+import type { EnemyDef } from './core/enemies';
+import { modsFor, playerDef, type PlayerMods } from './core/mods';
 import { nextEnemy, runResult, startRun, winFight, type Run } from './core/run';
 import { loadSave, recordRun } from './core/save';
 import { advance, type Clock, type Pending, releaseOnHide } from './game/loop';
@@ -10,6 +11,7 @@ import { createFx } from './game/fx';
 import { createStage } from './game/stage';
 import { createHud } from './ui/hud';
 import { nextScreen, resultScreen, titleScreen } from './ui/screens';
+import { openTree } from './ui/tree';
 
 // 모델은 meshopt 로 압축돼 있다 (npm run assets). 디코더는 CDN 대신 우리 사이트에서 받는다
 MeshoptCompression.Configuration = { decoder: { url: new URL('meshopt_decoder.js', document.baseURI).href } };
@@ -31,7 +33,7 @@ async function game() {
 
   // 한 결투의 상태 (fight 가 null 이면 결투 중이 아님)
   let fight: { duel: Duel; brain: Brain; def: EnemyDef; speed: number; enemy: FighterView; finishers: number; endAt: number | null } | null = null;
-  let run: Run;
+  let run: Run, mods: PlayerMods;   // 판마다 저장된 트리로 정한다
   const clock: Clock = { t: 0, scale: 1, pausedUntil: 0 };
   let lastReal = performance.now() / 1000;
   const fx = createFx(stage, clock);
@@ -52,7 +54,7 @@ async function game() {
       nextScreen(def.name, run.streak, def.boss, run.streak > 0),
     ]);
     fight?.enemy.dispose();
-    const duel = createDuel(PLAYER, scaled);
+    const duel = createDuel(playerDef(mods), scaled, mods);
     duel.player.hp = run.playerHp;
     clock.t = 0; clock.scale = 1; clock.pausedUntil = 0;
     fight = { duel, brain: createBrain(Date.now() + run.streak), def: scaled, speed, enemy, finishers: 0, endAt: null };
@@ -90,14 +92,15 @@ async function game() {
     hud.show(false);
     f.enemy.dispose();
     fight = null;
-    const res = runResult(run), saved = recordRun(res);
-    await resultScreen(res, saved.best);
+    const before = loadSave().xp, res = runResult(run), saved = recordRun(res);
+    const pick = await resultScreen(res, saved.best, before, saved.xp, saved.alloc.length);
+    if (pick === 1) await openTree();
     newRun();
   }
 
   function newRun() {
-    run = startRun(Date.now());
-    run.playerHp = PLAYER.maxHp;
+    mods = modsFor(loadSave().alloc);
+    run = startRun(Date.now(), playerDef(mods).maxHp);
     void startFight();
   }
 
@@ -136,6 +139,11 @@ async function game() {
     stage.scene.render();
   });
 
-  await titleScreen(loadSave().best);
+  // 시작 화면: [수련] 이면 트리를 보고 돌아온다
+  for (;;) {
+    const s = loadSave();
+    if (await titleScreen(s.best, s.xp, s.alloc.length) === 0) break;
+    await openTree();
+  }
   newRun();
 }

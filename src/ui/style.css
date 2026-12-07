@@ -29,3 +29,29 @@
 #screen p { margin: 6px 0; font-size: 17px; }
 #screen button { margin-top: 22px; padding: 14px 40px; font-size: 19px; border: 0; border-radius: 10px; background: var(--red); color: var(--paper); font-weight: 700; }
 #screen .note { opacity: .75; font-size: 14px; line-height: 1.6; }
+
+/* 트리 화면 */
+#tree { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 70%, #2a2420, #121112 70%); color: var(--paper); touch-action: none; z-index: 5; }
+#tree svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#tree line { stroke: #ffffff22; stroke-width: 3; }
+#tree line.on { stroke: var(--gold); stroke-width: 4; }
+#tree .node { fill: #1d1b1b; stroke: #ffffff33; stroke-width: 2; }
+#tree .node.next { stroke: #ffffff66; }
+#tree .node.can { stroke: var(--paper); stroke-width: 3; }
+#tree .node.on { fill: var(--red); stroke: var(--gold); stroke-width: 3; }
+#tree .node.start { fill: var(--red); stroke: var(--gold); stroke-width: 4; }
+#tree .node.sel { stroke: #fff; stroke-width: 4; filter: drop-shadow(0 0 6px #fff8); }
+#tree text { fill: #ece4d4cc; font-size: 12px; text-anchor: middle; pointer-events: none; }
+.tree-top { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; gap: 8px; align-items: center; z-index: 1; }
+.tree-top .lv { flex: 1; font-size: 15px; } .tree-top .lv b { color: var(--gold); font-size: 18px; }
+#tree button { border: 0; border-radius: 8px; padding: 9px 14px; font-size: 15px; font-weight: 700; background: #0009; color: var(--paper); border: 1px solid #fff3; }
+#tree .zoom { position: absolute; right: 12px; top: 64px; display: grid; gap: 8px; }
+#tree .zoom button { width: 44px; height: 44px; font-size: 22px; padding: 0; }
+#tree .tip { position: absolute; left: 12px; right: 12px; bottom: max(16px, env(safe-area-inset-bottom)); background: #0c0b0bee; border: 1px solid #c9a45c66; border-radius: 12px; padding: 14px 16px; }
+#tree .tip b { font-size: 18px; color: var(--gold); } #tree .tip p { margin: 6px 0 10px; line-height: 1.5; }
+#tree .tip .take { background: var(--red); width: 100%; padding: 12px; } #tree .tip .take:disabled { background: #333; color: #999; }
+#screen .xpbar { width: 220px; height: 6px; margin: 8px auto 0; background: #0008; border-radius: 3px; overflow: hidden; }
+#screen .xpbar i { display: block; height: 100%; background: var(--gold); }
+#screen .row2 { display: flex; gap: 10px; justify-content: center; }
+#screen .row2 button.sub { background: #0009; border: 1px solid #fff4; }
+#screen .up { color: var(--gold); font-weight: 700; }
