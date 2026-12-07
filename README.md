@@ -10,6 +10,7 @@
 1단계 전투 손맛 구현·배포 (2026-12-07). 계획 docs/2026-12-07-phase1-combat-plan.md.
 - 끝남: 전투 규칙(튕겨내기·막기·피하기·자세·일격·목숨), 적 AI, 판 진행·로컬 저장(시험 53개), 에셋 파이프라인, 무대·싸움꾼 화면, 입력·전투 루프·화면, 손맛 연출·합성 소리, 전체 검토 반영.
 - 배포: https://yongbard.github.io/blade-duel/ (공개 레포 yongbard/blade-duel, main push → Actions 가 시험·빌드·배포). 첫 배포 b882b82.
+- 2단계 패시브 트리 구현(브랜치 feat/tree, 계획 docs/2026-12-07-phase2-tree-plan.md), 검토·배포 대기.
 - 남음: 적·보스·대나무 배경 원화(사용자가 나중에 생성 → 과제 7, 지금은 적이 붉게 물든 검객 모델), 폰 확인과 숫자 조정(과제 11).
 
 정한 것
@@ -35,7 +36,8 @@ blade_duel_261207/
 │   ├── core/                     전투 규칙 (순수 TypeScript + vitest 시험, *.test.ts)
 │   │   ├── combat.ts             판정·자세·일격·목숨 (step 이 사건을 낸다)
 │   │   ├── enemies.ts, ai.ts     적 넷(산적·여검사·검은 무사·장군)의 값과 공격 순서, 적 AI
-│   │   ├── run.ts, save.ts       판 진행(10명마다 장군, 30% 회복), 로컬 기록(최고 연승·수련치)
+│   │   ├── run.ts, save.ts       판 진행(10명마다 장군, 30% 회복), 로컬 기록(최고 연승·수련치·찍은 노드)
+│   │   ├── tree.ts, mods.ts      패시브 트리(검객 구역 42 노드, 경지 곡선, 찍기 규칙), 찍은 노드 → 전투 값
 │   │   └── rng.ts                시드 난수
 │   ├── game/                     Babylon 화면
 │   │   ├── stage.ts              무대·카메라·빛·그림자
@@ -43,7 +45,7 @@ blade_duel_261207/
 │   │   ├── loop.ts               실제 시간 → 전투 시간 조각(1/120초, 멈춤·느린 화면)
 │   │   ├── fx.ts                 화면 멈춤·불꽃·흔들림·일격 느린 화면
 │   │   └── debug.ts              확인 화면 ?anim={동작}&t={비율} 또는 ?pose={자세}
-│   ├── ui/                       hud.ts(막대·버튼·표식), screens.ts(시작·다음 적·판 끝), style.css
+│   ├── ui/                       hud.ts(막대·버튼·표식), screens.ts(시작·다음 적·판 끝), tree.ts(트리 화면), style.css
 │   ├── sound.ts                  Web Audio 합성 효과음
 │   ├── public/                   그대로 배포되는 에셋 (npm run assets 가 씀)
 │   │   ├── assets/               swordsman.glb, sword_long·great.glb, ual1·2.glb (쓰는 칼 동작만)

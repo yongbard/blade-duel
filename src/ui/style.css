@@ -41,6 +41,7 @@
 #tree .node.on { fill: var(--red); stroke: var(--gold); stroke-width: 3; }
 #tree .node.start { fill: var(--red); stroke: var(--gold); stroke-width: 4; }
 #tree .node.sel { stroke: #fff; stroke-width: 4; filter: drop-shadow(0 0 6px #fff8); }
+#tree .hit { fill: transparent; stroke: none; }
 #tree text { fill: #ece4d4cc; font-size: 12px; text-anchor: middle; pointer-events: none; }
 .tree-top { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; gap: 8px; align-items: center; z-index: 1; }
 .tree-top .lv { flex: 1; font-size: 15px; } .tree-top .lv b { color: var(--gold); font-size: 18px; }

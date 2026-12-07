@@ -312,3 +312,9 @@ test('공격 피해·자세 배수', () => {
   expect(d.enemy.hp).toBe(60 - 12);
   expect(d.enemy.posture).toBeCloseTo(6 * 2 * 0.5);
 });
+
+test('공격 피해 +6% 노드 하나도 실제로 피해를 늘린다 (반올림에 묻히지 않게)', () => {
+  const d = createDuel(P, E, mods({ damage: 1.06 }));
+  sim(d, 0.5, [{ kind: 'attack', at: 0.01 }]);
+  expect(d.enemy.hp).toBeCloseTo(60 - 8 * 1.06);
+});

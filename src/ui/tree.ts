@@ -46,7 +46,13 @@ export function openTree(): Promise<void> {
       const state = on.has(n.id) ? 'on' : left > 0 && canAllocate(save.alloc, n.id) ? 'can' : canAllocate(save.alloc, n.id) ? 'next' : '';
       shape.setAttribute('class', `node ${n.kind} ${state} ${selected === n.id ? 'sel' : ''}`);
       shape.dataset.id = n.id;
+      // 폰에서 누르기 쉽게: 보이지 않는 큰 원(반지름 22)이 누름을 받는다
+      const hit = document.createElementNS(NS, 'circle');
+      hit.setAttribute('cx', `${x}`); hit.setAttribute('cy', `${y}`); hit.setAttribute('r', `${Math.max(r, 22)}`);
+      hit.setAttribute('class', 'hit');
+      hit.dataset.id = n.id;
       nodesG.appendChild(shape);
+      nodesG.appendChild(hit);
       if (n.kind !== 'small') {
         const t = document.createElementNS(NS, 'text');
         t.setAttribute('x', `${x}`); t.setAttribute('y', `${y + r + 15}`);
@@ -109,10 +115,15 @@ export function openTree(): Promise<void> {
     const next = selected && allocate(save.alloc, selected, save.xp);
     if (next) { save = setAlloc(next); render(); }
   });
-  let armed = 0;
+  let armed = 0, disarm = 0;
   resetBtn.addEventListener('click', () => {
     if (!save.alloc.length) return;
-    if (Date.now() - armed > 2500) { armed = Date.now(); resetBtn.textContent = '한 번 더 누르면 전부 되돌림'; setTimeout(() => (resetBtn.textContent = '다시 찍기'), 2500); return; }
+    clearTimeout(disarm);   // 예전 타이머가 경고 글자를 먼저 지우지 않게
+    if (Date.now() - armed > 2500) {
+      armed = Date.now(); resetBtn.textContent = '한 번 더 누르면 전부 되돌림';
+      disarm = window.setTimeout(() => { armed = 0; resetBtn.textContent = '다시 찍기'; }, 2500);
+      return;
+    }
     save = setAlloc([]); armed = 0; resetBtn.textContent = '다시 찍기'; render();
   });
 

@@ -218,7 +218,7 @@ function playerHits(d: Duel, a: AttackDef, ev: DuelEvent[]) {
     ev.push({ kind: 'block', side: 'enemy' });
     return;
   }
-  const damage = Math.round(a.damage * d.mods.damage);
+  const damage = a.damage * d.mods.damage;   // 반올림하지 않는다: 작은 +% 노드도 효과가 있게
   e.hp = Math.max(0, e.hp - damage);
   gainPosture(e, posture * RULES.hitToDefender, t);
   ev.push({ kind: 'hit', side: 'enemy', damage });
