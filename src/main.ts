@@ -6,7 +6,9 @@ import { nextEnemy, runResult, startRun, winFight, type Run } from './core/run';
 import { loadSave, recordRun } from './core/save';
 import { advance, type Clock, type Pending } from './game/loop';
 import { loadFighter, type FighterView } from './game/fighter';
+import { createFx } from './game/fx';
 import { createStage } from './game/stage';
+import { sfx } from './sound';
 import { createHud } from './ui/hud';
 import { nextScreen, resultScreen, titleScreen } from './ui/screens';
 
@@ -33,6 +35,9 @@ async function game() {
   let run: Run;
   const clock: Clock = { t: 0, scale: 1, pausedUntil: 0 };
   let lastReal = performance.now() / 1000;
+  const fx = createFx(stage, clock);
+  if (import.meta.env.DEV) (window as unknown as { fight: () => typeof fight }).fight = () => fight;   // 개발 중 확인용
+  const down = new Vector3(0, -0.45, 0);
 
   // 탭이 숨으면 멈추고, 돌아오면 그 사이 시간은 버린다
   document.addEventListener('visibilitychange', () => { lastReal = performance.now() / 1000; pending.length = 0; });
@@ -62,6 +67,11 @@ async function game() {
       player.onEvent(e); f.enemy.onEvent(e);
       if (e.kind === 'telegraph') f.enemy.setTelegraph(true, e.attack.danger);
       if (e.kind === 'hit' && e.side === 'player') hud.hurt();
+      // 연출 위치: 막기·튕겨내기는 내 칼, 맞음은 맞은 쪽 가슴
+      const who = 'side' in e && e.side === 'player' ? player : f.enemy;
+      const at = e.kind === 'parry' || e.kind === 'block' ? (e.side === 'player' ? player : f.enemy).bladePos() : who.headPos().add(down);
+      fx.play(e, at);
+      if (e.kind !== 'telegraph' && e.kind !== 'recovered') sfx(e.kind);
       if (e.kind === 'finisher') f.finishers += 1;
       if (e.kind === 'dead') f.endAt = performance.now() / 1000 + 1.2;   // 쓰러지는 모습을 잠깐 보여 준다
     }
