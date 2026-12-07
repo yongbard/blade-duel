@@ -8,7 +8,6 @@ import { advance, type Clock, type Pending, releaseOnHide } from './game/loop';
 import { loadFighter, type FighterView } from './game/fighter';
 import { createFx } from './game/fx';
 import { createStage } from './game/stage';
-import { sfx } from './sound';
 import { createHud } from './ui/hud';
 import { nextScreen, resultScreen, titleScreen } from './ui/screens';
 
@@ -73,9 +72,9 @@ async function game() {
       const who = 'side' in e && e.side === 'player' ? player : f.enemy;
       const at = e.kind === 'parry' || e.kind === 'block' ? (e.side === 'player' ? player : f.enemy).bladePos() : who.headPos().add(down);
       fx.play(e, at);
-      if (e.kind !== 'telegraph' && e.kind !== 'recovered') sfx(e.kind);
       if (e.kind === 'finisher') f.finishers += 1;
-      if (e.kind === 'dead') f.endAt = performance.now() / 1000 + 1.2;   // 쓰러지는 모습을 잠깐 보여 준다
+      // 쓰러지는 모습을 잠깐 보여 준다 (적은 일격이 닿은 뒤 쓰러지므로 더 길게)
+      if (e.kind === 'dead') f.endAt = performance.now() / 1000 + (e.side === 'enemy' ? 2.3 : 1.2);
     }
   }
 
@@ -131,6 +130,7 @@ async function game() {
       const e = f.duel.enemy;
       const mark = e.pose === 'broken' ? 'finish' : e.pose === 'windup' && e.attack?.danger ? 'danger' : null;
       if (mark) { const p = project(f.enemy.headPos()); hud.marker(mark, p.x, p.y); } else hud.marker(null);
+      hud.finishReady(e.pose === 'broken');
       if (f.endAt && now >= f.endAt) void endFight();
     }
     stage.scene.render();

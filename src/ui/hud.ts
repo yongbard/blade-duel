@@ -31,7 +31,7 @@ export function createHud(onPress: Press) {
     </div>`;
   document.body.appendChild(el);
   const $ = (s: string) => el.querySelector(s) as HTMLElement;
-  const streak = $('.streak b'), name = $('.name'), marker = $('.marker'), flash = $('.flash');
+  const streak = $('.streak b'), name = $('.name'), marker = $('.marker'), flash = $('.flash'), attackBtn = $('.buttons .attack');
   const meHp = $('.me .hp i'), mePo = $('.me .posture i'), enHp = $('.enemy .hp i'), enPo = $('.enemy .posture i');
 
   // 누름은 pointerdown 으로 바로 받는다 (click 은 늦다). 막기는 떼거나 취소될 때 guardUp
@@ -69,6 +69,12 @@ export function createHud(onPress: Press) {
       if (!kind) return;
       marker.className = `marker ${kind}`;
       marker.style.left = `${x}px`; marker.style.top = `${y}px`;
+    },
+    /** 적이 무너졌을 때 공격 버튼을 "일격" 으로 */
+    finishReady(on: boolean) {
+      if (attackBtn.classList.contains('finish') === on) return;
+      attackBtn.classList.toggle('finish', on);
+      attackBtn.textContent = on ? '일격' : '공격';
     },
     hurt() {
       flash.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, easing: 'ease-out' });

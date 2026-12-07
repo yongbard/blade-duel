@@ -34,7 +34,7 @@ export const RULES = {
 } as const;
 
 const EPS = 1e-9;
-const FINISHER_TIME = 0.6;   // 일격 동작 동안 플레이어는 다른 것을 못 한다
+export const FINISHER_TIME = 0.6;   // 일격 동작 동안 플레이어는 다른 것을 못 한다
 const OPENING = 0.6;         // perfect 피하기 뒤 적의 빈틈
 
 function fighter(def: FighterDef): Fighter {

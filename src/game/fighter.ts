@@ -4,8 +4,8 @@ import {
   type AnimationGroup, type AssetContainer, Color3, LoadAssetContainerAsync, PBRMaterial, Quaternion, TransformNode, Vector3,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
-import type { DuelEvent, Fighter, Side } from '../core/combat';
-import { ANIM_HIT, GUARD_HOLD } from './anims';
+import { type DuelEvent, type Fighter, FINISHER_TIME, type Side } from '../core/combat';
+import { ANIM_HIT, BROKEN_FROM, BROKEN_HOLD, finishImpact, GUARD_HOLD } from './anims';
 import { GAP, type Stage } from './stage';
 
 export interface FighterView {
@@ -66,19 +66,29 @@ export async function loadFighter(stage: Stage, model: string, weapon: 'long' | 
 
   let cur: AnimationGroup | null = null, holdAt: number | null = null, after: (() => void) | null = null;
   let lastKey = '', guardAim = false, last: Fighter | null = null, lastT = 0;
-  /** 동작 하나를 duration 초에 맞춰 튼다. hold 가 있으면 그 비율에서 멈춘다 */
-  function play(name: string, opts: { duration?: number; speed?: number; loop?: boolean; hold?: number; then?: () => void } = {}) {
+  // 일격을 맞은 쪽: 칼이 닿는 순간(struckUntil, 실제 시각)까지 무너진 자세로 버티고, 나가떨어져 일어설 때까지(lockUntil) 자세 갱신을 잠근다
+  let struckUntil = 0, lockUntil = 0, disposed = false;
+  const later = (until: number, fn: () => void) => setTimeout(() => { if (!disposed) fn(); }, Math.max(0, until - performance.now() / 1000) * 1000);
+  /** 동작 하나를 duration 초에 맞춰 튼다. from 비율에서 시작하고, hold 가 있으면 그 비율에서 멈춘다 */
+  function play(name: string, opts: { duration?: number; speed?: number; loop?: boolean; from?: number; hold?: number; then?: () => void } = {}) {
     const g = groups.get(name);
     if (!g) return;
     cur?.stop();   // 같은 동작이어도 멈췄다 다시 (이미 시작된 동작은 start 가 무시된다)
     cur = g;
-    const speed = opts.speed ?? (opts.duration ? seconds(g) * (opts.hold ?? 1) / Math.max(0.04, opts.duration) : 1);
-    g.start(!!opts.loop, speed, g.from, g.to);
+    const from = opts.from ?? 0;
+    const speed = opts.speed ?? (opts.duration ? seconds(g) * ((opts.hold ?? 1) - from) / Math.max(0.04, opts.duration) : 1);
+    g.start(!!opts.loop, speed, g.from + (g.to - g.from) * from, g.to);
     holdAt = opts.hold != null ? g.from + (g.to - g.from) * opts.hold : null;
     after = opts.then ?? null;
     if (!opts.loop) g.onAnimationGroupEndObservable.addOnce(() => { if (cur === g && after) { const a = after; after = null; a(); } });
   }
   const replay = () => { lastKey = ''; if (last) showPose(last, lastT); };
+  /** 무릎 꿇은 자세에서 그대로 바닥으로 무너진다: 일어서는 동작(LayToIdle)을 거꾸로 */
+  function collapse() {
+    const g = groups.get('LayToIdle')!;
+    cur?.stop(); cur = g; holdAt = null; after = null;
+    g.start(false, -seconds(g) * BROKEN_HOLD / 0.9, g.from, g.from + (g.to - g.from) * BROKEN_HOLD);
+  }
 
   const obs = scene.onBeforeRenderObservable.add(() => {
     if (cur && holdAt != null && cur.animatables[0] && cur.animatables[0].masterFrame >= holdAt) {
@@ -99,6 +109,7 @@ export async function loadFighter(stage: Stage, model: string, weapon: 'long' | 
 
   function showPose(f: Fighter, t: number) {
     last = f; lastT = t;
+    if (f.pose !== 'dead' && performance.now() / 1000 < lockUntil) return;
     const key = `${f.pose}:${f.poseAt}`;
     if (key === lastKey) return;
     lastKey = key;
@@ -120,8 +131,8 @@ export async function loadFighter(stage: Stage, model: string, weapon: 'long' | 
         break;
       case 'dodge': play('Roll', { duration: 0.4 }); break;
       case 'hitstun': play('Hit_Chest', { duration: 0.3 }); break;
-      case 'broken': play('Hit_Knockback', { duration: 0.5, then: () => play('Sword_Idle', { loop: true, speed: 0.35 }) }); break;
-      case 'dead': play('Death01'); break;
+      case 'broken': play('LayToIdle', { from: BROKEN_FROM, hold: BROKEN_HOLD, duration: 0.25 }); break;   // 칼을 짚고 무릎 꿇음
+      case 'dead': if (struckUntil) later(struckUntil, collapse); else play('Death01'); break;   // 일격으로 죽으면 칼이 닿은 뒤 무너진다
     }
   }
 
@@ -131,7 +142,12 @@ export async function loadFighter(stage: Stage, model: string, weapon: 'long' | 
     if (e.kind === 'parry') play('Sword_Block', { hold: GUARD_HOLD, duration: 0.06, then: replay });
     else if (e.kind === 'block' && p !== 'windup') play('Sword_Block', { hold: GUARD_HOLD, duration: 0.08, then: replay });
     else if (e.kind === 'hit' && side === 'enemy' && p !== 'windup') play('Hit_Head', { duration: 0.35, then: replay });
-    else if (e.kind === 'finisher' && e.livesLeft > 0) play('Hit_Knockback', { duration: 0.7, then: replay });
+    else if (e.kind === 'finisher') {
+      struckUntil = performance.now() / 1000 + finishImpact(FINISHER_TIME);
+      lockUntil = struckUntil + (e.livesLeft > 0 ? 1.2 : 0);
+      // 목숨이 남으면 칼이 닿은 뒤 나가떨어졌다가 일어선다
+      if (e.livesLeft > 0) later(struckUntil, () => play('Hit_Knockback', { duration: 0.6, hold: 0.6, then: () => play('LayToIdle', { from: 0.6, duration: 0.5, then: () => { lockUntil = 0; replay(); } }) }));
+    }
   }
 
   function setTelegraph(on: boolean, danger: boolean) {
@@ -144,6 +160,7 @@ export async function loadFighter(stage: Stage, model: string, weapon: 'long' | 
     headPos: () => { head.computeWorldMatrix(true); return head.getAbsolutePosition().add(new Vector3(0, 0.35, 0)); },
     bladePos: () => { sword.computeWorldMatrix(true); return Vector3.TransformCoordinates(new Vector3(0, 0.55, 0), sword.getWorldMatrix()); },
     dispose: () => {
+      disposed = true;
       scene.onBeforeRenderObservable.remove(obs);
       groups.forEach(g => g.dispose());
       body.dispose(); swordC.dispose(); sword.dispose(); root.dispose();
