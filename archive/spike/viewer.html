@@ -27,11 +27,11 @@ BABYLON.MeshBuilder.CreateGround('g', { size: 8 }, scene).material = Object.assi
 (async () => {
   const groups = {};
   let cur;
-  const body = await BABYLON.LoadAssetContainerAsync('../data/gen/01_swordsman_rig.glb', scene);
+  const body = await BABYLON.LoadAssetContainerAsync('../../data/gen/01_swordsman_rig.glb', scene);
   body.addAllToScene();
   const nodes = new Map(body.transformNodes.map(n => [n.name, n]));
   // 칼: src/blender_sword.py 로 만든 장검. 손잡이 가운데가 원점, 칼날 +Y
-  const swordAsset = await BABYLON.LoadAssetContainerAsync('../data/gen/sword_long.glb', scene);
+  const swordAsset = await BABYLON.LoadAssetContainerAsync('../../data/gen/sword_long.glb', scene);
   swordAsset.addAllToScene();
   const sword = new BABYLON.TransformNode('sword', scene);
   swordAsset.rootNodes[0].parent = sword;
@@ -58,7 +58,7 @@ BABYLON.MeshBuilder.CreateGround('g', { size: 8 }, scene).material = Object.assi
   sword.position = new BABYLON.Vector3(...(q.get('pos') || '0,0,0').split(',').map(Number));
   sword.scaling.setAll(1 / (nodes.get('hand_r').absoluteScaling?.x || 1));
 
-  const libs = await Promise.all(['UAL1', 'UAL2'].map(f => BABYLON.LoadAssetContainerAsync(`../data/gen/${f}.glb`, scene)));
+  const libs = await Promise.all(['UAL1', 'UAL2'].map(f => BABYLON.LoadAssetContainerAsync(`../../data/gen/${f}.glb`, scene)));
   for (const name of ANIMS) {
     const src = libs.flatMap(l => l.animationGroups).find(g => g.name === name);
     if (!src) continue;

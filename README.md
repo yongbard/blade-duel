@@ -25,35 +25,39 @@
 ## 폴더 구조
 ```
 blade_duel_261207/
-├── README.md
-├── HISTORY.md
-├── src/
-│   ├── gen3d.py          원화 → TRELLIS 무료 데모(HF Space)로 색 입힌 GLB (시험용)
-│   ├── blender_view.py   GLB 를 앞·옆·뒤·3/4 에서 렌더링 (품질 확인)
-│   ├── blender_face.py   원화 얼굴을 모델 얼굴 텍스처에 정면 투영으로 굽기
-│   ├── blender_rig.py    통짜 모델에 Quaternius 65관절 뼈대 심기 (party_rpg 복사본 + A 자세 팔 각도, 발바닥 z=0, 매끈하게)
-│   ├── blender_sword.py  장검을 Blender 로 만들어 GLB 로
-│   └── viewer.html       검객 + UAL 칼 동작 시험 화면 (Babylon.js CDN)
-├── data/
-│   ├── concept/          원화 (01_swordsman.png)
-│   └── gen/              3D 결과 (01_swordsman_t2048.glb 원본, 01_swordsman_face.glb 얼굴 투영, 01_swordsman_rig.glb 최종, sword_long.glb, UAL1·2.glb 동작, 렌더 그림)
-├── docs/
-│   ├── 2026-12-07-blade-duel-design.md  게임 설계 (2026-12-07 승인)
-│   ├── 2026-12-07-phase1-combat-plan.md 1단계 전투 손맛 구현 계획
-│   ├── 2026-12-07-image-list.md     만들어야 할 이미지 목록 초안
-│   └── 2026-12-07-image-prompts.md  이미지 생성 프롬프트 (영어, 번호는 목록과 같음)
-└── conversations/                 대화 기록
+├── README.md, HISTORY.md, package.json, vite.config.ts, tsconfig.json
+├── .github/workflows/pages.yml   main push → 시험·빌드 → GitHub Pages
+├── src/                          Vite 루트
+│   ├── index.html, main.ts       화면 시작점
+│   ├── core/                     전투 규칙 (순수 TypeScript + vitest 시험)
+│   │   └── rng.ts                시드 난수
+│   ├── public/                   그대로 배포되는 에셋 (assets/*.glb)
+│   └── tools/                    에셋 스크립트
+│       ├── gen3d.py              원화 → TRELLIS 무료 데모(HF Space)로 색 입힌 GLB
+│       ├── blender_face.py       원화 얼굴을 모델 얼굴 텍스처에 정면 투영
+│       ├── blender_rig.py        Quaternius 65관절 뼈대 심기 (A 자세 팔 각도, 발바닥 z=0, 매끈하게)
+│       ├── blender_sword.py      칼을 Blender 로 만들어 GLB 로
+│       └── blender_view.py       GLB 를 앞·옆·뒤·3/4 (또는 얼굴) 렌더링
+├── data/                         git 에 안 넣음
+│   ├── concept/                  원화 (01_swordsman.png)
+│   └── gen/                      3D 생성물·확인 그림
+├── docs/                         설계, 계획, 이미지 목록·프롬프트
+├── archive/spike/viewer.html     2026-12-07 3D 시험 화면
+└── conversations/                대화 기록
 ```
 
 ## 실행
+게임: npm run dev (http://localhost:5173), 시험: npm test, 형 검사: npm run typecheck, 빌드: npm run build
+
+에셋:
 conda env: seedvc (gradio_client 있음), Blender: C:\Users\USER\tools\blender-5.3.0-windows-x64\blender.exe
 ```
-python src/gen3d.py data/concept/01_swordsman.png data/gen/01_swordsman_t2048.glb 2048
-blender -b --factory-startup -P src/blender_face.py -- {원본.glb} {원화.png} {출력.glb} 672,114,748,182   (원화 얼굴 사각형 픽셀)
-blender -b --factory-startup -P src/blender_sword.py -- {출력.glb}
-blender -b --factory-startup -P src/blender_view.py -- {절대경로 모델.glb} {절대경로 출력 접두어}
-blender -b --factory-startup -P src/blender_rig.py -- {얼굴 투영 모델.glb} {Superhero_Male_FullBody.gltf} {출력.glb} 1.7 0.38,0.69,0.77,0.46,0.075,-0.03 59
-python -m http.server 8765   (프로젝트 루트에서) → http://localhost:8765/src/viewer.html
+python src/tools/gen3d.py data/concept/01_swordsman.png data/gen/01_swordsman_t2048.glb 2048
+blender -b --factory-startup -P src/tools/blender_face.py -- {원본.glb} {원화.png} {출력.glb} 672,114,748,182   (원화 얼굴 사각형 픽셀)
+blender -b --factory-startup -P src/tools/blender_sword.py -- {출력.glb}
+blender -b --factory-startup -P src/tools/blender_view.py -- {절대경로 모델.glb} {절대경로 출력 접두어}
+blender -b --factory-startup -P src/tools/blender_rig.py -- {얼굴 투영 모델.glb} {Superhero_Male_FullBody.gltf} {출력.glb} 1.7 0.38,0.69,0.77,0.46,0.075,-0.03 59
+python -m http.server 8765   (프로젝트 루트에서) → http://localhost:8765/archive/spike/viewer.html
 ```
 뼈대 원본: C:\Users\USER\Desktop\yongbeom\party_rpg_261116\data\quaternius\base\Universal Base Characters[Standard]\Base Characters\Godot - UE\Superhero_Male_FullBody.gltf
 
