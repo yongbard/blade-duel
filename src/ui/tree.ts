@@ -95,6 +95,7 @@ export function openTree(): Promise<void> {
   });
   const up = (e: PointerEvent) => {
     if (!pts.delete(e.pointerId)) return;
+    pinch = 0;   // 손가락 수가 바뀌면 남은 두 손가락 간격으로 다시 잰다
     if (pts.size === 0 && moved <= TAP_SLOP) {
       // 포인터를 잡아 두면 target 이 svg 로 바뀌므로 손을 뗀 자리의 요소를 직접 찾는다
       const id = document.elementFromPoint(e.clientX, e.clientY)?.getAttribute('data-id');
@@ -103,7 +104,7 @@ export function openTree(): Promise<void> {
     }
   };
   svg.addEventListener('pointerup', up);
-  svg.addEventListener('pointercancel', e => { pts.delete(e.pointerId); });
+  svg.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = 0; });
   function zoom(k: number, cx = innerWidth / 2, cy = innerHeight / 2) {
     const s = Math.min(2.5, Math.max(0.45, view.s * k)), r = s / view.s;
     view.x = cx - (cx - view.x) * r; view.y = cy - (cy - view.y) * r; view.s = s;

@@ -318,3 +318,14 @@ test('공격 피해 +6% 노드 하나도 실제로 피해를 늘린다 (반올�
   sim(d, 0.5, [{ kind: 'attack', at: 0.01 }]);
   expect(d.enemy.hp).toBeCloseTo(60 - 8 * 1.06);
 });
+
+test('되받기: 일격이 튕겨낸 보너스를 써 버려 보스 다음 목숨으로 넘어가지 않는다', () => {
+  const boss: FighterDef = { maxHp: 160, maxPosture: 60, lives: 2 };
+  const d = createDuel(P, boss, mods({ keystones: ['riposte'] }));
+  d.enemy.posture = 50; d.enemy.lastPostureGain = 0.5;
+  startEnemyAttack(d, atk());
+  sim(d, 0.65, [{ kind: 'guardDown', at: 0.5 }, { kind: 'guardUp', at: 0.55 }]);
+  expect(d.enemy.pose).toBe('broken');
+  sim(d, 0.75, [{ kind: 'attack', at: 0.7 }]);   // 일격 → 둘째 목숨
+  expect(d.riposte).toBe(false);
+});

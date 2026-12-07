@@ -110,6 +110,7 @@ function finisher(d: Duel, ev: DuelEvent[]) {
   e.lives -= 1;
   ev.push({ kind: 'finisher', side: 'enemy', livesLeft: e.lives });
   p.attack = null; p.hitAt = Infinity; p.combo = 0; p.queued = false;
+  d.riposte = false;   // 일격도 튕겨낸 뒤 첫 공격이다
   setPose(p, 'recover', t, t + FINISHER_TIME);
   p.hp = Math.min(p.def.maxHp, p.hp + p.def.maxHp * d.mods.finisherHeal);
   if (e.lives <= 0) {
@@ -204,6 +205,7 @@ function enemyHits(d: Duel, a: AttackDef, ev: DuelEvent[]) {
   d.flow = 0;
   ev.push({ kind: 'hit', side: 'player', damage: a.damage });
   p.attack = null; p.hitAt = Infinity; p.combo = 0; p.queued = false;
+  d.riposte = false;   // 일격도 튕겨낸 뒤 첫 공격이다
   setPose(p, 'hitstun', t, t + RULES.hitstun);
 }
 

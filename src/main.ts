@@ -17,12 +17,16 @@ import { openTree } from './ui/tree';
 MeshoptCompression.Configuration = { decoder: { url: new URL('meshopt_decoder.js', document.baseURI).href } };
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
+// 처음 받는 동안 "불러오는 중", 받기에 실패하면(결투 중 포함) 새로고침 안내. 시작 화면이 뜨면 지운다
+const loading = document.getElementById('loading')!;
+const fail = (e: unknown) => { console.error(e); loading.textContent = '불러오지 못했어요. 새로고침해 주세요.'; loading.hidden = false; };
 const q = new URLSearchParams(location.search);
 if (q.has('anim') || q.has('pose')) {
+  loading.hidden = true;
   const { debugView } = await import('./game/debug');
   await debugView(canvas, q);
 } else {
-  await game();
+  await game().catch(fail);
 }
 
 async function game() {
@@ -101,7 +105,7 @@ async function game() {
   function newRun() {
     mods = modsFor(loadSave().alloc);
     run = startRun(Date.now(), playerDef(mods).maxHp);
-    void startFight();
+    startFight().catch(fail);
   }
 
   /** 3D 위치 → 화면(CSS 픽셀) 위치 */
@@ -134,12 +138,13 @@ async function game() {
       const mark = e.pose === 'broken' ? 'finish' : e.pose === 'windup' && e.attack?.danger ? 'danger' : null;
       if (mark) { const p = project(f.enemy.headPos()); hud.marker(mark, p.x, p.y); } else hud.marker(null);
       hud.finishReady(e.pose === 'broken');
-      if (f.endAt && now >= f.endAt) void endFight();
+      if (f.endAt && now >= f.endAt) endFight().catch(fail);
     }
     stage.scene.render();
   });
 
   // 시작 화면: [수련] 이면 트리를 보고 돌아온다
+  loading.hidden = true;
   for (;;) {
     const s = loadSave();
     if (await titleScreen(s.best, s.xp, s.alloc.length) === 0) break;
