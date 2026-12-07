@@ -123,3 +123,101 @@ test('내 공격 준비 중에 맞으면 내 공격은 취소된다', () => {
   expect(d.enemy.hp).toBe(60);
   expect(d.player.pose).not.toBe('windup');
 });
+
+// ── 과제 3: 자세 무너짐·일격·목숨·자세 회복 ──
+
+/** 적 자세를 거의 채운 뒤 튕겨내서 무너뜨린다 (t=0.6) */
+function breakEnemy(def: FighterDef = E) {
+  const d = createDuel(P, def);
+  d.enemy.posture = def.maxPosture - 10; d.enemy.lastPostureGain = 0.5;   // 방금 쌓인 자세 (회복 전)
+  startEnemyAttack(d, atk());
+  const ev = sim(d, 0.65, [{ kind: 'guardDown', at: 0.5 }]);
+  return { d, ev };
+}
+
+test('자세가 차면 적은 2초 휘청이고, 풀리면 자세가 절반', () => {
+  const { d, ev } = breakEnemy();
+  expect(kinds(ev, 'enemy')).toContain('broken');
+  expect(d.enemy.pose).toBe('broken');
+  sim(d, 2.55);
+  expect(d.enemy.pose).toBe('broken');
+  const ev2 = sim(d, 2.7);
+  expect(kinds(ev2, 'enemy')).toContain('recovered');
+  expect(d.enemy.posture).toBeCloseTo(30);
+});
+
+test('휘청 중 공격은 일격', () => {
+  const { d } = breakEnemy();
+  const ev = sim(d, 1.0, [{ kind: 'guardUp', at: 0.7 }, { kind: 'attack', at: 0.8 }]);
+  expect(ev).toContainEqual({ kind: 'finisher', side: 'enemy', livesLeft: 0 });
+  expect(kinds(ev, 'enemy')).toContain('dead');
+  expect(d.enemy.pose).toBe('dead');
+});
+
+test('목숨 2 인 적은 첫 일격 뒤 체력·자세가 처음으로 돌아온다', () => {
+  const boss: FighterDef = { maxHp: 160, maxPosture: 120, lives: 2 };
+  const { d } = breakEnemy(boss);
+  d.enemy.hp = 40;
+  const ev = sim(d, 1.0, [{ kind: 'attack', at: 0.8 }]);
+  expect(ev).toContainEqual({ kind: 'finisher', side: 'enemy', livesLeft: 1 });
+  expect(kinds(ev, 'enemy')).not.toContain('dead');
+  expect(d.enemy.hp).toBe(160);
+  expect(d.enemy.posture).toBe(0);
+  expect(d.enemy.pose).toBe('idle');
+});
+
+test('체력 0 으로 무너진 적은 시간이 지나도 휘청 그대로', () => {
+  const d = createDuel(P, E);
+  d.enemy.hp = 8;
+  const ev = sim(d, 0.5, [{ kind: 'attack', at: 0.01 }]);
+  expect(kinds(ev, 'enemy')).toContain('broken');
+  sim(d, 6);
+  expect(d.enemy.pose).toBe('broken');
+});
+
+test('내 자세가 차면 1초 동안 공격·막기를 못 한다', () => {
+  const { d } = enemySwing();
+  d.player.posture = 90; d.player.lastPostureGain = 0.5;
+  const ev = sim(d, 0.65, [{ kind: 'guardDown', at: 0.1 }]);
+  expect(kinds(ev, 'player')).toContain('broken');
+  const ev2 = sim(d, 1.5, [{ kind: 'guardUp', at: 0.7 }, { kind: 'attack', at: 0.8 }, { kind: 'guardDown', at: 1.0 }]);
+  expect(kinds(ev2, 'player')).not.toContain('swing');
+  expect(d.player.pose).toBe('broken');
+  const ev3 = sim(d, 1.7);
+  expect(kinds(ev3, 'player')).toContain('recovered');
+  expect(d.player.posture).toBeCloseTo(50);
+});
+
+test('자세는 마지막으로 오른 지 1초 뒤부터 준다', () => {
+  const { d } = enemySwing();
+  sim(d, 0.65, [{ kind: 'guardDown', at: 0.3 }]);   // 막기 → 내 자세 20, 시각 0.6
+  sim(d, 1.55);
+  expect(d.player.posture).toBeCloseTo(20);
+  sim(d, 2.1);   // 1.6 부터 0.5초 × 25 × (0.3 + 0.7 × 1)
+  expect(d.player.posture).toBeCloseTo(20 - 12.5);
+});
+
+test('체력이 절반이면 자세 회복이 0.65배', () => {
+  const { d } = enemySwing();
+  sim(d, 0.65, [{ kind: 'guardDown', at: 0.3 }]);
+  d.player.hp = 50;
+  sim(d, 2.1);
+  expect(d.player.posture).toBeCloseTo(20 - 0.5 * 25 * 0.65);
+});
+
+test('플레이어 체력 0 → dead', () => {
+  const { d } = enemySwing();
+  d.player.hp = 5;
+  const ev = sim(d, 0.7);
+  expect(kinds(ev, 'player')).toContain('dead');
+  expect(d.player.pose).toBe('dead');
+});
+
+test('perfect 피하기 뒤 0.6초는 빈틈: 적 후딜이 길어지고 막지 않는다', () => {
+  const { d } = enemySwing();
+  sim(d, 0.65, [{ kind: 'dodge', at: 0.5 }]);
+  expect(d.enemy.until).toBeCloseTo(0.6 + 0.4 + 0.6);
+  setEnemyGuard(d, true);
+  sim(d, 1.2, [{ kind: 'attack', at: 0.95 }]);
+  expect(d.enemy.hp).toBe(52);
+});

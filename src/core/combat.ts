@@ -34,6 +34,8 @@ export const RULES = {
 } as const;
 
 const EPS = 1e-9;
+const FINISHER_TIME = 0.6;   // 일격 동작 동안 플레이어는 다른 것을 못 한다
+const OPENING = 0.6;         // perfect 피하기 뒤 적의 빈틈
 
 function fighter(def: FighterDef): Fighter {
   return {
@@ -60,6 +62,55 @@ function rest(f: Fighter, t: number) {
 function gainPosture(f: Fighter, amount: number, t: number) {
   f.posture = Math.min(f.def.maxPosture, f.posture + amount);
   f.lastPostureGain = t;
+}
+
+/** 자세가 차거나(적은 체력 0 도) 무너진다. 체력 0 으로 무너진 적은 시간이 지나도 안 풀린다 */
+function checkBreak(d: Duel, side: Side, ev: DuelEvent[]) {
+  const f = d[side], t = d.t;
+  if (f.pose === 'broken' || f.pose === 'dead') return;
+  if (side === 'player' && f.hp <= 0) {
+    f.attack = null; f.hitAt = Infinity;
+    setPose(f, 'dead', t);
+    ev.push({ kind: 'dead', side });
+    return;
+  }
+  const byHp = side === 'enemy' && f.hp <= 0;
+  if (!byHp && f.posture < f.def.maxPosture) return;
+  f.attack = null; f.hitAt = Infinity; f.combo = 0; f.queued = false;
+  setPose(f, 'broken', t, byHp ? Infinity : t + (side === 'enemy' ? RULES.brokenEnemy : RULES.brokenPlayer));
+  ev.push({ kind: 'broken', side });
+}
+
+/** 자세 회복: 마지막으로 오른 지 regenDelay 뒤부터, 체력이 적을수록 천천히 */
+function regen(f: Fighter, from: number, to: number) {
+  if (f.pose === 'broken' || f.pose === 'dead' || f.posture <= 0) return;
+  const start = Math.max(from, f.lastPostureGain + RULES.regenDelay);
+  if (to <= start) return;
+  const rate = RULES.regenRate * (0.3 + 0.7 * f.hp / f.def.maxHp);
+  f.posture = Math.max(0, f.posture - rate * (to - start));
+}
+
+function advance(d: Duel, to: number) {
+  if (to <= d.t) return;
+  regen(d.player, d.t, to);
+  regen(d.enemy, d.t, to);
+  d.t = to;
+}
+
+/** 무너진 적에게 공격: 바로 일격. 목숨이 남으면 체력·자세를 처음으로 */
+function finisher(d: Duel, ev: DuelEvent[]) {
+  const e = d.enemy, p = d.player, t = d.t;
+  e.lives -= 1;
+  ev.push({ kind: 'finisher', side: 'enemy', livesLeft: e.lives });
+  p.attack = null; p.hitAt = Infinity; p.combo = 0; p.queued = false;
+  setPose(p, 'recover', t, t + FINISHER_TIME);
+  if (e.lives <= 0) {
+    setPose(e, 'dead', t);
+    ev.push({ kind: 'dead', side: 'enemy' });
+    return;
+  }
+  e.hp = e.def.maxHp; e.posture = 0; e.lastPostureGain = t;
+  rest(e, t);
 }
 
 function startAttack(f: Fighter, a: AttackDef, t: number, windup = a.windup + (a.feint ?? 0)) {
@@ -103,6 +154,7 @@ function onInput(d: Duel, i: Input, ev: DuelEvent[]) {
       if (p.pose === 'guard') setPose(p, 'idle', t);
       return;
     case 'attack':
+      if (d.enemy.pose === 'broken' && (canAct(p) || p.pose === 'windup')) { finisher(d, ev); return; }
       if (p.pose === 'idle' || p.pose === 'guard') startPlayerAttack(d, 1, ev);
       else if ((p.pose === 'windup' || p.pose === 'recover') && p.combo < RULES.playerAttacks.length) p.queued = true;
       return;
@@ -119,7 +171,9 @@ function onInput(d: Duel, i: Input, ev: DuelEvent[]) {
 function enemyHits(d: Duel, a: AttackDef, ev: DuelEvent[]) {
   const p = d.player, e = d.enemy, t = d.t;
   if (p.pose === 'dodge' && t - p.poseAt <= RULES.dodgeIFrames + EPS) {
-    ev.push({ kind: 'evade', side: 'player', perfect: t - p.poseAt <= RULES.perfectDodge + EPS });
+    const perfect = t - p.poseAt <= RULES.perfectDodge + EPS;
+    if (perfect) e.until += OPENING;
+    ev.push({ kind: 'evade', side: 'player', perfect });
     return;
   }
   const guarding = canAct(p);
@@ -144,7 +198,7 @@ function enemyHits(d: Duel, a: AttackDef, ev: DuelEvent[]) {
 /** 플레이어 공격이 적에게 닿는 순간 */
 function playerHits(d: Duel, a: AttackDef, ev: DuelEvent[]) {
   const e = d.enemy, t = d.t;
-  if (e.guardHeld && canAct(e)) {
+  if (e.guardHeld && (e.pose === 'idle' || e.pose === 'guard')) {
     gainPosture(e, a.posture * RULES.blockToDefender, t);
     ev.push({ kind: 'block', side: 'enemy' });
     return;
@@ -162,11 +216,18 @@ function onTimer(d: Duel, side: Side, ev: DuelEvent[]) {
       const a = f.attack!;
       setPose(f, 'recover', t, t + a.recover);
       if (side === 'enemy') enemyHits(d, a, ev); else playerHits(d, a, ev);
+      checkBreak(d, 'enemy', ev);
+      checkBreak(d, 'player', ev);
       return;
     }
     case 'recover':
       if (side === 'player' && f.queued) startPlayerAttack(d, f.combo + 1, ev);
       else rest(f, t);
+      return;
+    case 'broken':
+      f.posture = f.def.maxPosture * 0.5; f.lastPostureGain = t;
+      ev.push({ kind: 'recovered', side });
+      rest(f, t);
       return;
     default:
       rest(f, t);
@@ -182,12 +243,13 @@ export function step(d: Duel, dt: number, inputs: Input[]): DuelEvent[] {
     const tE = d.enemy.until, tP = d.player.until;
     const next = Math.min(tIn, tE, tP);
     if (next > end + EPS) break;
-    d.t = Math.max(d.t, next);
+    advance(d, next);
     // 같은 시각이면 누름을 먼저 (닿는 순간에 누른 것도 튕겨내기)
     if (tIn <= Math.min(tE, tP)) onInput(d, queue[qi++], ev);
     else if (tE <= tP) onTimer(d, 'enemy', ev);
     else onTimer(d, 'player', ev);
   }
+  advance(d, end);
   d.t = end;
   return ev;
 }
