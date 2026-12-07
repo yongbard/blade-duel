@@ -1,0 +1,193 @@
+// 결투 규칙: 판정·자세·일격. 화면과 떨어진 순수 함수, 시간은 전투 시계(초)
+export type Side = 'player' | 'enemy';
+export type Pose = 'idle' | 'windup' | 'recover' | 'guard' | 'dodge' | 'hitstun' | 'broken' | 'dead';
+export interface AttackDef { anim: string; windup: number; recover: number; damage: number; posture: number; danger: boolean; feint?: number }
+export interface FighterDef { maxHp: number; maxPosture: number; lives: number }
+export interface Fighter {
+  def: FighterDef; hp: number; posture: number; lives: number;
+  pose: Pose; poseAt: number;            // 지금 자세가 시작된 전투 시각
+  until: number;                         // 지금 자세가 끝나는 시각 (끝이 없으면 Infinity)
+  attack: AttackDef | null; hitAt: number; // 진행 중인 공격과 닿는 시각
+  guardHeld: boolean; guardPressAt: number; parryOk: boolean;
+  lastPostureGain: number; dodgeReadyAt: number; combo: number; queued: boolean;
+}
+export interface Duel { t: number; player: Fighter; enemy: Fighter }
+export type DuelEvent =
+  | { kind: 'telegraph'; side: Side; attack: AttackDef; hitAt: number }
+  | { kind: 'swing'; side: Side; attack: AttackDef; combo: number }
+  | { kind: 'parry'; side: Side }                 // side = 튕겨낸 쪽
+  | { kind: 'block'; side: Side }
+  | { kind: 'hit'; side: Side; damage: number }   // side = 맞은 쪽
+  | { kind: 'evade'; side: Side; perfect: boolean }
+  | { kind: 'broken'; side: Side }
+  | { kind: 'recovered'; side: Side }
+  | { kind: 'finisher'; side: Side; livesLeft: number } // side = 당한 쪽
+  | { kind: 'dead'; side: Side };
+export interface Input { kind: 'attack' | 'guardDown' | 'guardUp' | 'dodge'; at: number } // at = 전투 시각
+
+const playerAttack = (anim: string): AttackDef => ({ anim, windup: 0.18, recover: 0.25, damage: 8, posture: 6, danger: false });
+export const RULES = {
+  parryWindow: 0.15, spamGap: 0.25, dodgeTime: 0.4, dodgeIFrames: 0.25, dodgeCooldown: 0.6, perfectDodge: 0.12,
+  hitstun: 0.3, brokenEnemy: 2.0, brokenPlayer: 1.0, regenDelay: 1.0, regenRate: 25,
+  parryToAttacker: 1.0, parryToDefender: 0.25, blockToDefender: 1.0, hitToDefender: 0.5,
+  playerAttacks: [playerAttack('Sword_Regular_A'), playerAttack('Sword_Regular_B'), playerAttack('Sword_Regular_C')],
+} as const;
+
+const EPS = 1e-9;
+
+function fighter(def: FighterDef): Fighter {
+  return {
+    def, hp: def.maxHp, posture: 0, lives: def.lives, pose: 'idle', poseAt: 0, until: Infinity,
+    attack: null, hitAt: Infinity, guardHeld: false, guardPressAt: -Infinity, parryOk: false,
+    lastPostureGain: -Infinity, dodgeReadyAt: 0, combo: 0, queued: false,
+  };
+}
+
+export function createDuel(player: FighterDef, enemy: FighterDef): Duel {
+  return { t: 0, player: fighter(player), enemy: fighter(enemy) };
+}
+
+function setPose(f: Fighter, pose: Pose, t: number, until = Infinity) {
+  f.pose = pose; f.poseAt = t; f.until = until;
+}
+
+/** 공격·피하기·휘청이 끝나 쉬는 자세로: 막기를 누르고 있으면 막기 */
+function rest(f: Fighter, t: number) {
+  f.attack = null; f.hitAt = Infinity; f.combo = 0; f.queued = false;
+  setPose(f, f.guardHeld ? 'guard' : 'idle', t);
+}
+
+function gainPosture(f: Fighter, amount: number, t: number) {
+  f.posture = Math.min(f.def.maxPosture, f.posture + amount);
+  f.lastPostureGain = t;
+}
+
+function startAttack(f: Fighter, a: AttackDef, t: number, windup = a.windup + (a.feint ?? 0)) {
+  f.attack = a; f.hitAt = t + windup;
+  setPose(f, 'windup', t, f.hitAt);
+}
+
+function startPlayerAttack(d: Duel, combo: number, ev: DuelEvent[]) {
+  const p = d.player, a = RULES.playerAttacks[combo - 1];
+  p.combo = combo; p.queued = false;
+  startAttack(p, a, d.t);
+  ev.push({ kind: 'swing', side: 'player', attack: a, combo });
+}
+
+export function startEnemyAttack(d: Duel, a: AttackDef): DuelEvent[] {
+  startAttack(d.enemy, a, d.t);
+  return [{ kind: 'telegraph', side: 'enemy', attack: a, hitAt: d.enemy.hitAt }];
+}
+
+export function setEnemyGuard(d: Duel, on: boolean) {
+  const e = d.enemy;
+  e.guardHeld = on;
+  if (on && e.pose === 'idle') setPose(e, 'guard', d.t);
+  if (!on && e.pose === 'guard') setPose(e, 'idle', d.t);
+}
+
+const canAct = (f: Fighter) => f.pose === 'idle' || f.pose === 'guard' || f.pose === 'recover';
+
+function onInput(d: Duel, i: Input, ev: DuelEvent[]) {
+  const p = d.player, t = d.t;
+  switch (i.kind) {
+    case 'guardDown':
+      p.guardHeld = true;   // 손가락은 누르고 있다. 받을 수 없는 자세면 튕겨내기 기록만 안 한다
+      if (!canAct(p)) return;
+      p.parryOk = t - p.guardPressAt >= RULES.spamGap - EPS;
+      p.guardPressAt = t;
+      if (p.pose !== 'guard') rest(p, t);   // 공격 후딜은 막기로 끊는다
+      return;
+    case 'guardUp':
+      p.guardHeld = false;
+      if (p.pose === 'guard') setPose(p, 'idle', t);
+      return;
+    case 'attack':
+      if (p.pose === 'idle' || p.pose === 'guard') startPlayerAttack(d, 1, ev);
+      else if ((p.pose === 'windup' || p.pose === 'recover') && p.combo < RULES.playerAttacks.length) p.queued = true;
+      return;
+    case 'dodge':
+      if (!canAct(p) || t < p.dodgeReadyAt - EPS) return;
+      p.attack = null; p.hitAt = Infinity; p.combo = 0; p.queued = false;
+      setPose(p, 'dodge', t, t + RULES.dodgeTime);
+      p.dodgeReadyAt = t + RULES.dodgeCooldown;
+      return;
+  }
+}
+
+/** 적 공격이 플레이어에게 닿는 순간 */
+function enemyHits(d: Duel, a: AttackDef, ev: DuelEvent[]) {
+  const p = d.player, e = d.enemy, t = d.t;
+  if (p.pose === 'dodge' && t - p.poseAt <= RULES.dodgeIFrames + EPS) {
+    ev.push({ kind: 'evade', side: 'player', perfect: t - p.poseAt <= RULES.perfectDodge + EPS });
+    return;
+  }
+  const guarding = canAct(p);
+  if (!a.danger && guarding && p.parryOk && p.guardPressAt >= t - RULES.parryWindow - EPS) {
+    gainPosture(e, a.posture * RULES.parryToAttacker, t);
+    gainPosture(p, a.posture * RULES.parryToDefender, t);
+    ev.push({ kind: 'parry', side: 'player' });
+    return;
+  }
+  if (!a.danger && p.pose === 'guard') {
+    gainPosture(p, a.posture * RULES.blockToDefender, t);
+    ev.push({ kind: 'block', side: 'player' });
+    return;
+  }
+  p.hp = Math.max(0, p.hp - a.damage);
+  gainPosture(p, a.posture * RULES.hitToDefender, t);
+  ev.push({ kind: 'hit', side: 'player', damage: a.damage });
+  p.attack = null; p.hitAt = Infinity; p.combo = 0; p.queued = false;
+  setPose(p, 'hitstun', t, t + RULES.hitstun);
+}
+
+/** 플레이어 공격이 적에게 닿는 순간 */
+function playerHits(d: Duel, a: AttackDef, ev: DuelEvent[]) {
+  const e = d.enemy, t = d.t;
+  if (e.guardHeld && canAct(e)) {
+    gainPosture(e, a.posture * RULES.blockToDefender, t);
+    ev.push({ kind: 'block', side: 'enemy' });
+    return;
+  }
+  e.hp = Math.max(0, e.hp - a.damage);
+  gainPosture(e, a.posture * RULES.hitToDefender, t);
+  ev.push({ kind: 'hit', side: 'enemy', damage: a.damage });
+}
+
+/** 자세가 끝나는 시각에 할 일 */
+function onTimer(d: Duel, side: Side, ev: DuelEvent[]) {
+  const f = d[side], t = d.t;
+  switch (f.pose) {
+    case 'windup': {
+      const a = f.attack!;
+      setPose(f, 'recover', t, t + a.recover);
+      if (side === 'enemy') enemyHits(d, a, ev); else playerHits(d, a, ev);
+      return;
+    }
+    case 'recover':
+      if (side === 'player' && f.queued) startPlayerAttack(d, f.combo + 1, ev);
+      else rest(f, t);
+      return;
+    default:
+      rest(f, t);
+  }
+}
+
+export function step(d: Duel, dt: number, inputs: Input[]): DuelEvent[] {
+  const end = d.t + dt, ev: DuelEvent[] = [];
+  const queue = [...inputs].sort((a, b) => a.at - b.at);
+  let qi = 0;
+  for (;;) {
+    const tIn = qi < queue.length ? Math.max(queue[qi].at, d.t) : Infinity;
+    const tE = d.enemy.until, tP = d.player.until;
+    const next = Math.min(tIn, tE, tP);
+    if (next > end + EPS) break;
+    d.t = Math.max(d.t, next);
+    // 같은 시각이면 누름을 먼저 (닿는 순간에 누른 것도 튕겨내기)
+    if (tIn <= Math.min(tE, tP)) onInput(d, queue[qi++], ev);
+    else if (tE <= tP) onTimer(d, 'enemy', ev);
+    else onTimer(d, 'player', ev);
+  }
+  d.t = end;
+  return ev;
+}
