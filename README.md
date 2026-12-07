@@ -1,0 +1,61 @@
+# blade_duel_261207 (가칭)
+
+## JIRA
+없음 (취미)
+
+## 목적
+휴대폰 웹 3D 1:1 무협 결투 게임. 적 공격 타이밍에 맞춰 튕겨내고, 적 자세를 무너뜨려 일격으로 마무리하는 손맛이 핵심. 짧고 중독성 있게.
+
+## 현재 상태
+설계 대화 중 (2026-12-07). 3D 변환 시험(버려도 되는 것) 끝: 원화 → TRELLIS → 얼굴 투영 → 뼈대 심기 → 장검 + UAL 칼 동작까지 브라우저에서 확인. 설계 승인(docs/2026-12-07-blade-duel-design.md). 1단계 구현 계획 docs/2026-12-07-phase1-combat-plan.md 작성, 검토 대기.
+
+정한 것
+- 핵심: 타이밍 + 1:1 대결, 무협, 손맛은 "작은 세키로" 느낌(방식만 참고, 이름·캐릭터·그림은 새로)
+- 조작: 버튼 3개 이하 (제안: 공격 / 막기(정확하면 튕겨내기) / 피하기)
+- 한 판 더: 영구 성장 + 순위표
+- 성장: 장비 없음. 패시브 트리, 직업마다 시작점이 다른 여러 루트. 트리 포인트는 판이 끝나도 남는 영구 누적
+- 그래픽: 무료 서버·배포 안에서 최대한 고급. 3D, 원화 → AI 3D 변환 → Blender 손질 경로 검토 중
+
+## 데이터
+없음
+
+## 모델(출처)
+미정. 후보: 원화는 AI 이미지 생성, 3D 변환은 Tripo / Hunyuan3D / TRELLIS, 손질은 Blender 휴대판(C:\Users\USER\tools)
+
+## 폴더 구조
+```
+blade_duel_261207/
+├── README.md
+├── HISTORY.md
+├── src/
+│   ├── gen3d.py          원화 → TRELLIS 무료 데모(HF Space)로 색 입힌 GLB (시험용)
+│   ├── blender_view.py   GLB 를 앞·옆·뒤·3/4 에서 렌더링 (품질 확인)
+│   ├── blender_face.py   원화 얼굴을 모델 얼굴 텍스처에 정면 투영으로 굽기
+│   ├── blender_rig.py    통짜 모델에 Quaternius 65관절 뼈대 심기 (party_rpg 복사본 + A 자세 팔 각도, 발바닥 z=0, 매끈하게)
+│   ├── blender_sword.py  장검을 Blender 로 만들어 GLB 로
+│   └── viewer.html       검객 + UAL 칼 동작 시험 화면 (Babylon.js CDN)
+├── data/
+│   ├── concept/          원화 (01_swordsman.png)
+│   └── gen/              3D 결과 (01_swordsman_t2048.glb 원본, 01_swordsman_face.glb 얼굴 투영, 01_swordsman_rig.glb 최종, sword_long.glb, UAL1·2.glb 동작, 렌더 그림)
+├── docs/
+│   ├── 2026-12-07-blade-duel-design.md  게임 설계 (2026-12-07 승인)
+│   ├── 2026-12-07-phase1-combat-plan.md 1단계 전투 손맛 구현 계획
+│   ├── 2026-12-07-image-list.md     만들어야 할 이미지 목록 초안
+│   └── 2026-12-07-image-prompts.md  이미지 생성 프롬프트 (영어, 번호는 목록과 같음)
+└── conversations/                 대화 기록
+```
+
+## 실행
+conda env: seedvc (gradio_client 있음), Blender: C:\Users\USER\tools\blender-5.3.0-windows-x64\blender.exe
+```
+python src/gen3d.py data/concept/01_swordsman.png data/gen/01_swordsman_t2048.glb 2048
+blender -b --factory-startup -P src/blender_face.py -- {원본.glb} {원화.png} {출력.glb} 672,114,748,182   (원화 얼굴 사각형 픽셀)
+blender -b --factory-startup -P src/blender_sword.py -- {출력.glb}
+blender -b --factory-startup -P src/blender_view.py -- {절대경로 모델.glb} {절대경로 출력 접두어}
+blender -b --factory-startup -P src/blender_rig.py -- {얼굴 투영 모델.glb} {Superhero_Male_FullBody.gltf} {출력.glb} 1.7 0.38,0.69,0.77,0.46,0.075,-0.03 59
+python -m http.server 8765   (프로젝트 루트에서) → http://localhost:8765/src/viewer.html
+```
+뼈대 원본: C:\Users\USER\Desktop\yongbeom\party_rpg_261116\data\quaternius\base\Universal Base Characters[Standard]\Base Characters\Godot - UE\Superhero_Male_FullBody.gltf
+
+## 경로
+로컬: C:\Users\USER\Desktop\yongbeom\blade_duel_261207
