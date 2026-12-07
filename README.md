@@ -31,12 +31,17 @@ blade_duel_261207/
 │   ├── index.html, main.ts       화면 시작점
 │   ├── core/                     전투 규칙 (순수 TypeScript + vitest 시험)
 │   │   └── rng.ts                시드 난수
-│   ├── public/                   그대로 배포되는 에셋 (assets/*.glb)
+│   ├── public/                   그대로 배포되는 에셋 (npm run assets 가 씀)
+│   │   ├── assets/               swordsman.glb, sword_long·great.glb, ual1·2.glb (쓰는 칼 동작만)
+│   │   └── meshopt_decoder.js    압축 모델 풀개 (Babylon 이 CDN 대신 이것을 씀)
 │   └── tools/                    에셋 스크립트
+│       ├── characters.json       캐릭터마다 원화·얼굴 사각형·키·랜드마크·팔 각도
+│       ├── build_character.sh    원화 → 뼈대 심은 GLB 한 번에 (bash src/tools/build_character.sh {id})
+│       ├── optimize-assets.mjs   data/gen → src/public/assets (WebP 1024, meshopt)
 │       ├── gen3d.py              원화 → TRELLIS 무료 데모(HF Space)로 색 입힌 GLB
 │       ├── blender_face.py       원화 얼굴을 모델 얼굴 텍스처에 정면 투영
 │       ├── blender_rig.py        Quaternius 65관절 뼈대 심기 (A 자세 팔 각도, 발바닥 z=0, 매끈하게)
-│       ├── blender_sword.py      칼을 Blender 로 만들어 GLB 로
+│       ├── blender_sword.py      칼(long 장검, great 대도)을 Blender 로 만들어 GLB 로
 │       └── blender_view.py       GLB 를 앞·옆·뒤·3/4 (또는 얼굴) 렌더링
 ├── data/                         git 에 안 넣음
 │   ├── concept/                  원화 (01_swordsman.png)
@@ -49,7 +54,7 @@ blade_duel_261207/
 ## 실행
 게임: npm run dev (http://localhost:5173), 시험: npm test, 형 검사: npm run typecheck, 빌드: npm run build
 
-에셋:
+에셋 (캐릭터 하나: characters.json 에 줄 추가 → bash src/tools/build_character.sh {id} → npm run assets):
 conda env: seedvc (gradio_client 있음), Blender: C:\Users\USER\tools\blender-5.3.0-windows-x64\blender.exe
 ```
 python src/tools/gen3d.py data/concept/01_swordsman.png data/gen/01_swordsman_t2048.glb 2048
