@@ -1,4 +1,5 @@
 // 결투 규칙: 판정·자세·일격. 화면과 떨어진 순수 함수, 시간은 전투 시계(초)
+import { BASE_MODS, PARRY_CAP, type PlayerMods } from './mods';
 export type Side = 'player' | 'enemy';
 export type Pose = 'idle' | 'windup' | 'recover' | 'guard' | 'dodge' | 'hitstun' | 'broken' | 'dead';
 export interface AttackDef { anim: string; windup: number; recover: number; damage: number; posture: number; danger: boolean; feint?: number }
@@ -11,7 +12,11 @@ export interface Fighter {
   guardHeld: boolean; guardPressAt: number; parryOk: boolean;
   lastPostureGain: number; dodgeReadyAt: number; combo: number; queued: boolean;
 }
-export interface Duel { t: number; player: Fighter; enemy: Fighter }
+export interface Duel {
+  t: number; player: Fighter; enemy: Fighter;
+  mods: PlayerMods;                                       // 트리에서 온 플레이어 값
+  parryAt: number; riposte: boolean; flow: number;        // 되받기(튕겨낸 시각·아직 안 씀), 흐르는 칼(이은 튕겨내기 수)
+}
 export type DuelEvent =
   | { kind: 'telegraph'; side: Side; attack: AttackDef; hitAt: number }
   | { kind: 'swing'; side: Side; attack: AttackDef; combo: number }
@@ -45,9 +50,11 @@ function fighter(def: FighterDef): Fighter {
   };
 }
 
-export function createDuel(player: FighterDef, enemy: FighterDef): Duel {
-  return { t: 0, player: fighter(player), enemy: fighter(enemy) };
+export function createDuel(player: FighterDef, enemy: FighterDef, mods: PlayerMods = BASE_MODS): Duel {
+  return { t: 0, player: fighter(player), enemy: fighter(enemy), mods, parryAt: -Infinity, riposte: false, flow: 0 };
 }
+
+const RIPOSTE_TIME = 1.0, RIPOSTE_MUL = 3, FLOW_STEP = 0.2, FLOW_MAX = 5;
 
 function setPose(f: Fighter, pose: Pose, t: number, until = Infinity) {
   f.pose = pose; f.poseAt = t; f.until = until;
@@ -82,17 +89,17 @@ function checkBreak(d: Duel, side: Side, ev: DuelEvent[]) {
 }
 
 /** 자세 회복: 마지막으로 오른 지 regenDelay 뒤부터, 체력이 적을수록 천천히 */
-function regen(f: Fighter, from: number, to: number) {
+function regen(f: Fighter, from: number, to: number, mul = 1) {
   if (f.pose === 'broken' || f.pose === 'dead' || f.posture <= 0) return;
   const start = Math.max(from, f.lastPostureGain + RULES.regenDelay);
   if (to <= start) return;
-  const rate = RULES.regenRate * (0.3 + 0.7 * f.hp / f.def.maxHp);
+  const rate = RULES.regenRate * mul * (0.3 + 0.7 * f.hp / f.def.maxHp);
   f.posture = Math.max(0, f.posture - rate * (to - start));
 }
 
 function advance(d: Duel, to: number) {
   if (to <= d.t) return;
-  regen(d.player, d.t, to);
+  regen(d.player, d.t, to, d.mods.regenRate);
   regen(d.enemy, d.t, to);
   d.t = to;
 }
@@ -104,6 +111,7 @@ function finisher(d: Duel, ev: DuelEvent[]) {
   ev.push({ kind: 'finisher', side: 'enemy', livesLeft: e.lives });
   p.attack = null; p.hitAt = Infinity; p.combo = 0; p.queued = false;
   setPose(p, 'recover', t, t + FINISHER_TIME);
+  p.hp = Math.min(p.def.maxHp, p.hp + p.def.maxHp * d.mods.finisherHeal);
   if (e.lives <= 0) {
     setPose(e, 'dead', t);
     ev.push({ kind: 'dead', side: 'enemy' });
@@ -162,7 +170,7 @@ function onInput(d: Duel, i: Input, ev: DuelEvent[]) {
       if (!canAct(p) || t < p.dodgeReadyAt - EPS) return;
       p.attack = null; p.hitAt = Infinity; p.combo = 0; p.queued = false;
       setPose(p, 'dodge', t, t + RULES.dodgeTime);
-      p.dodgeReadyAt = t + RULES.dodgeCooldown;
+      p.dodgeReadyAt = t + d.mods.dodgeCooldown;
       return;
   }
 }
@@ -170,26 +178,30 @@ function onInput(d: Duel, i: Input, ev: DuelEvent[]) {
 /** 적 공격이 플레이어에게 닿는 순간 */
 function enemyHits(d: Duel, a: AttackDef, ev: DuelEvent[]) {
   const p = d.player, e = d.enemy, t = d.t;
-  if (p.pose === 'dodge' && t - p.poseAt <= RULES.dodgeIFrames + EPS) {
+  if (p.pose === 'dodge' && t - p.poseAt <= d.mods.dodgeIFrames + EPS) {
     const perfect = t - p.poseAt <= RULES.perfectDodge + EPS;
     if (perfect) e.until += OPENING;
     ev.push({ kind: 'evade', side: 'player', perfect });
     return;
   }
   const guarding = canAct(p);
-  if (!a.danger && guarding && p.parryOk && p.guardPressAt >= t - RULES.parryWindow - EPS) {
-    gainPosture(e, a.posture * RULES.parryToAttacker, t);
+  if (!a.danger && guarding && p.parryOk && p.guardPressAt >= t - Math.min(PARRY_CAP, d.mods.parryWindow) - EPS) {
+    const flow = d.mods.keystones.includes('flow') ? 1 + FLOW_STEP * d.flow : 1;
+    gainPosture(e, a.posture * RULES.parryToAttacker * d.mods.parryPosture * flow, t);
+    d.flow = Math.min(FLOW_MAX, d.flow + 1);
+    d.parryAt = t; d.riposte = d.mods.keystones.includes('riposte');
     gainPosture(p, a.posture * RULES.parryToDefender, t);
     ev.push({ kind: 'parry', side: 'player' });
     return;
   }
   if (!a.danger && p.pose === 'guard') {
-    gainPosture(p, a.posture * RULES.blockToDefender, t);
+    gainPosture(p, a.posture * RULES.blockToDefender * d.mods.blockPosture, t);
     ev.push({ kind: 'block', side: 'player' });
     return;
   }
   p.hp = Math.max(0, p.hp - a.damage);
   gainPosture(p, a.posture * RULES.hitToDefender, t);
+  d.flow = 0;
   ev.push({ kind: 'hit', side: 'player', damage: a.damage });
   p.attack = null; p.hitAt = Infinity; p.combo = 0; p.queued = false;
   setPose(p, 'hitstun', t, t + RULES.hitstun);
@@ -198,14 +210,18 @@ function enemyHits(d: Duel, a: AttackDef, ev: DuelEvent[]) {
 /** 플레이어 공격이 적에게 닿는 순간 */
 function playerHits(d: Duel, a: AttackDef, ev: DuelEvent[]) {
   const e = d.enemy, t = d.t;
+  let posture = a.posture * d.mods.attackPosture;
+  if (d.riposte && t - d.parryAt <= RIPOSTE_TIME + EPS) posture *= RIPOSTE_MUL;   // 되받기: 튕겨낸 뒤 첫 공격
+  d.riposte = false;
   if (e.guardHeld && (e.pose === 'idle' || e.pose === 'guard')) {
-    gainPosture(e, a.posture * RULES.blockToDefender, t);
+    gainPosture(e, posture * RULES.blockToDefender, t);
     ev.push({ kind: 'block', side: 'enemy' });
     return;
   }
-  e.hp = Math.max(0, e.hp - a.damage);
-  gainPosture(e, a.posture * RULES.hitToDefender, t);
-  ev.push({ kind: 'hit', side: 'enemy', damage: a.damage });
+  const damage = Math.round(a.damage * d.mods.damage);
+  e.hp = Math.max(0, e.hp - damage);
+  gainPosture(e, posture * RULES.hitToDefender, t);
+  ev.push({ kind: 'hit', side: 'enemy', damage });
 }
 
 /** 자세가 끝나는 시각에 할 일 */

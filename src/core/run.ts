@@ -2,10 +2,10 @@
 import { type EnemyDef, ENEMIES, NORMALS, PLAYER } from './enemies';
 import { makeRng } from './rng';
 
-export interface Run { streak: number; finishers: number; playerHp: number; rng: () => number; last: EnemyDef['id'] | null }
+export interface Run { streak: number; finishers: number; playerHp: number; maxHp: number; rng: () => number; last: EnemyDef['id'] | null }
 
-export function startRun(seed: number): Run {
-  return { streak: 0, finishers: 0, playerHp: PLAYER.maxHp, rng: makeRng(seed), last: null };
+export function startRun(seed: number, maxHp = PLAYER.maxHp): Run {
+  return { streak: 0, finishers: 0, playerHp: maxHp, maxHp, rng: makeRng(seed), last: null };
 }
 
 export function nextEnemy(r: Run): { def: EnemyDef; speed: number; hpScale: number } {
@@ -21,7 +21,7 @@ export function nextEnemy(r: Run): { def: EnemyDef; speed: number; hpScale: numb
 export function winFight(r: Run, hpLeft: number, finishers: number) {
   r.streak += 1;
   r.finishers += finishers;
-  r.playerHp = Math.min(PLAYER.maxHp, hpLeft + PLAYER.maxHp * 0.3);
+  r.playerHp = Math.min(r.maxHp, hpLeft + r.maxHp * 0.3);
 }
 
 export function runResult(r: Run) {

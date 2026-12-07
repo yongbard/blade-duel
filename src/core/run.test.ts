@@ -52,3 +52,12 @@ test('수련치 = 연승 × 10 + 일격 × 2', () => {
   winFight(r, 100, 1);
   expect(runResult(r)).toEqual({ streak: 2, finishers: 3, xp: 26 });
 });
+
+test('최대 체력이 다른 판(피의 값)은 시작 체력과 회복이 그 값 기준', () => {
+  const r = startRun(1, 80);
+  expect(r.playerHp).toBe(80);
+  winFight(r, 50, 0);
+  expect(r.playerHp).toBe(74);
+  winFight(r, 79, 0);
+  expect(r.playerHp).toBe(80);
+});

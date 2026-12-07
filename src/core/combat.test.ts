@@ -232,3 +232,83 @@ test('이미 무너진 적이 연타로 체력 0 이 되면 시간이 지나도 
   expect(kinds(ev, 'enemy')).not.toContain('recovered');
   expect(d.enemy.pose).toBe('broken');
 });
+
+// ── 2단계: 트리 효과 ──
+import { BASE_MODS, type PlayerMods } from './mods';
+const mods = (o: Partial<PlayerMods>): PlayerMods => ({ ...BASE_MODS, ...o });
+function swingWith(m: PlayerMods, o: Partial<AttackDef> = {}) {
+  const d = createDuel(P, E, m);
+  startEnemyAttack(d, atk(o));
+  return d;
+}
+
+test('튕겨내기 창 0.20 이면 0.19초 전 누름도 튕겨내기', () => {
+  const d = swingWith(mods({ parryWindow: 0.2 }));
+  expect(kinds(sim(d, 0.7, [{ kind: 'guardDown', at: 0.41 }]))).toContain('parry');
+});
+
+test('튕겨내기 창은 전투에서도 0.22 로 자른다', () => {
+  const d = swingWith(mods({ parryWindow: 0.5 }));
+  expect(kinds(sim(d, 0.7, [{ kind: 'guardDown', at: 0.36 }]))).not.toContain('parry');
+});
+
+test('피하기 무적 0.35 면 0.33초 전 피하기도 성공', () => {
+  const d = swingWith(mods({ dodgeIFrames: 0.35 }));
+  expect(kinds(sim(d, 0.7, [{ kind: 'dodge', at: 0.27 }]))).toContain('evade');
+});
+
+test('되받기: 튕겨낸 뒤 1초 안 첫 공격은 적 자세를 3배로', () => {
+  const d = swingWith(mods({ keystones: ['riposte'] }));
+  sim(d, 0.65, [{ kind: 'guardDown', at: 0.5 }, { kind: 'guardUp', at: 0.55 }]);
+  expect(d.enemy.posture).toBeCloseTo(20);
+  d.enemy.pose = 'idle'; d.enemy.until = Infinity;   // 적이 쉬는 자세에서 막게
+  setEnemyGuard(d, true);
+  sim(d, 1.0, [{ kind: 'attack', at: 0.7 }]);
+  expect(d.enemy.posture).toBeCloseTo(20 + 6 * 3);
+});
+
+test('흐르는 칼: 세 번째 연속 튕겨내기는 자세 피해 1.4배, 맞으면 처음으로', () => {
+  const d = createDuel(P, { ...E, maxPosture: 1000 }, mods({ keystones: ['flow'] }));
+  const gains: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    const before = d.enemy.posture, t0 = d.t;
+    d.enemy.pose = 'idle'; d.enemy.until = Infinity;
+    startEnemyAttack(d, atk());
+    sim(d, t0 + 0.65, [{ kind: 'guardDown', at: t0 + 0.5 }, { kind: 'guardUp', at: t0 + 0.55 }]);
+    gains.push(d.enemy.posture - before);
+  }
+  expect(gains.map(g => +g.toFixed(2))).toEqual([20, 24, 28]);
+  const t0 = d.t;
+  d.enemy.pose = 'idle'; d.enemy.until = Infinity;
+  startEnemyAttack(d, atk());
+  sim(d, t0 + 0.65);   // 맞음
+  d.enemy.pose = 'idle'; d.enemy.until = Infinity;
+  const before = d.enemy.posture, t1 = d.t;
+  d.enemy.lastPostureGain = t1;   // 재는 동안 자세 회복이 끼지 않게
+  startEnemyAttack(d, atk());
+  sim(d, t1 + 0.65, [{ kind: 'guardDown', at: t1 + 0.5 }]);
+  expect(d.enemy.posture - before).toBeCloseTo(20, 0);
+});
+
+test('막기 자세 배수 0.5 면 그냥 막기로 오르는 내 자세가 절반', () => {
+  const d = swingWith(mods({ blockPosture: 0.5 }));
+  sim(d, 0.7, [{ kind: 'guardDown', at: 0.3 }]);
+  expect(d.player.posture).toBeCloseTo(10);
+});
+
+test('일격 회복 0.25 면 일격 때 최대 체력 25% 회복', () => {
+  const d = createDuel(P, E, mods({ finisherHeal: 0.25 }));
+  d.player.hp = 50;
+  d.enemy.posture = 59; d.enemy.lastPostureGain = 0;
+  startEnemyAttack(d, atk());
+  sim(d, 0.65, [{ kind: 'guardDown', at: 0.5 }]);
+  sim(d, 0.9, [{ kind: 'attack', at: 0.8 }]);
+  expect(d.player.hp).toBe(75);
+});
+
+test('공격 피해·자세 배수', () => {
+  const d = createDuel(P, E, mods({ damage: 1.5, attackPosture: 2 }));
+  sim(d, 0.5, [{ kind: 'attack', at: 0.01 }]);
+  expect(d.enemy.hp).toBe(60 - 12);
+  expect(d.enemy.posture).toBeCloseTo(6 * 2 * 0.5);
+});
