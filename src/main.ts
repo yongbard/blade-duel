@@ -4,7 +4,7 @@ import { createBrain, think, type Brain } from './core/ai';
 import { type EnemyDef, PLAYER } from './core/enemies';
 import { nextEnemy, runResult, startRun, winFight, type Run } from './core/run';
 import { loadSave, recordRun } from './core/save';
-import { advance, type Clock, type Pending } from './game/loop';
+import { advance, type Clock, type Pending, releaseOnHide } from './game/loop';
 import { loadFighter, type FighterView } from './game/fighter';
 import { createFx } from './game/fx';
 import { createStage } from './game/stage';
@@ -36,11 +36,13 @@ async function game() {
   const clock: Clock = { t: 0, scale: 1, pausedUntil: 0 };
   let lastReal = performance.now() / 1000;
   const fx = createFx(stage, clock);
-  if (import.meta.env.DEV) (window as unknown as { fight: () => typeof fight }).fight = () => fight;   // 개발 중 확인용
+  if (import.meta.env.DEV) Object.assign(window, { fight: () => fight, scene: stage.scene });   // 개발 중 확인용
   const down = new Vector3(0, -0.45, 0);
 
-  // 탭이 숨으면 멈추고, 돌아오면 그 사이 시간은 버린다
-  document.addEventListener('visibilitychange', () => { lastReal = performance.now() / 1000; pending.length = 0; });
+  // 탭이 숨으면 멈추고 막기는 놓은 것으로 한다(손을 뗀 신호가 안 올 수 있다). 돌아오면 그 사이 시간은 버린다
+  const release = () => pending.splice(0, pending.length, ...releaseOnHide(performance.now() / 1000));
+  document.addEventListener('visibilitychange', () => { lastReal = performance.now() / 1000; if (document.hidden) release(); });
+  addEventListener('blur', release);
 
   async function startFight() {
     const { def, speed, hpScale } = nextEnemy(run);
@@ -87,6 +89,7 @@ async function game() {
     }
     run.finishers += f.finishers;
     hud.show(false);
+    f.enemy.dispose();
     fight = null;
     const res = runResult(run), saved = recordRun(res);
     await resultScreen(res, saved.best);

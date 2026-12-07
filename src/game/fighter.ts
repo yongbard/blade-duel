@@ -70,7 +70,7 @@ export async function loadFighter(stage: Stage, model: string, weapon: 'long' | 
   function play(name: string, opts: { duration?: number; speed?: number; loop?: boolean; hold?: number; then?: () => void } = {}) {
     const g = groups.get(name);
     if (!g) return;
-    if (cur && cur !== g) cur.stop();
+    cur?.stop();   // 같은 동작이어도 멈췄다 다시 (이미 시작된 동작은 start 가 무시된다)
     cur = g;
     const speed = opts.speed ?? (opts.duration ? seconds(g) * (opts.hold ?? 1) / Math.max(0.04, opts.duration) : 1);
     g.start(!!opts.loop, speed, g.from, g.to);

@@ -23,3 +23,12 @@
 ## 2026-12-07 설계 문서
 - docs/2026-12-07-blade-duel-design.md 작성 (전투 규칙, 패시브 트리, 순위표, 화면, 그래픽 제작 방법, 단계 5개). 승인 대기.
 - 설계 승인(단계 순서 동의, 직업 a). 1단계 전투 손맛 구현 계획 작성: docs/2026-12-07-phase1-combat-plan.md (과제 11개).
+
+## 2026-12-07 1단계 전투 손맛 구현 (브랜치 feat/phase1)
+- git 저장소 시작(main 에 문서, 작업은 feat/phase1). 계획 과제 1 ~ 6, 8 ~ 10 완료, 과제 7(적 원화) 은 사용자가 나중에 만들기로 해 건너뜀.
+- 시험 51개 (src/core/*.test.ts, src/game/loop.test.ts). 판정: 0.15초 튕겨내기, 0.25초 연타 벌칙, 피하기 무적 0.25초·perfect 0.12초(빈틈 0.6초), 자세 회복 1초 뒤부터 25/초 × (0.3 + 0.7 × 체력 비율).
+- 에셋: build_character.sh(원화 → 뼈대 GLB), optimize-assets.mjs(WebP 1024 + meshopt). 검객 4.3MB → 193KB, 1024 에서도 얼굴 또렷. 동작 ual1·ual2 = 409KB·575KB. src/public/assets 합계 1.17MB. 칼 long·great.
+- 동작이 닿는 비율 ANIM_HIT 는 페이지에서 칼끝이 상대 쪽으로 가장 먼저 크게 뻗는 장면을 재서 정함 (Sword_Attack 0.3, Regular_A 0.55, B 0.475, C 0.1, Heavy_Combo 0.6, Dash 0.2). 두 사람 사이 1.9m.
+- 확인: PC Chrome(개발 서버). 자동 입력 스크립트로 튕겨내기 10번·위험 공격 피하기·일격 → 검은 무사 쓰러짐, 1연승, 여검사로 넘어감. 콘솔 오류 없음. 빌드 dist 12MB(처음 받는 것은 js 약 1MB gzip + 에셋 1.2MB).
+- 결정 기록: .superpowers/sdd/2026-12-07-phase1-combat-plan/progress.md 의 Ruling 줄 (git 에 안 들어감, 아래 요약)
+  - 둘 사이 1.6 → 1.9, 카메라 뒤로(반지름 4.6), 적은 후딜 중에 막지 않음(빈틈), 일격 동작 0.6초, 결투 끝나고 1.2초 보여 줌

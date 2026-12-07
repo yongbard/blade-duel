@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { type Clock, advance, MAX_FRAME, SUBSTEP } from './loop';
+import { type Clock, advance, MAX_FRAME, releaseOnHide, SUBSTEP } from './loop';
 
 const clock = (o: Partial<Clock> = {}): Clock => ({ t: 0, scale: 1, pausedUntil: 0, ...o });
 const total = (steps: { dt: number }[]) => steps.reduce((s, x) => s + x.dt, 0);
@@ -48,4 +48,8 @@ test('느린 화면 0.3 이면 전투 시간이 0.3배', () => {
   const c = clock({ scale: 0.3 });
   advance(c, 0.1, [], 10);
   expect(c.t).toBeCloseTo(0.03);
+});
+
+test('화면이 숨으면 쌓인 누름은 버리고 막기는 놓은 것으로 한다', () => {
+  expect(releaseOnHide(2)).toEqual([{ kind: 'guardUp', real: 2 }]);
 });

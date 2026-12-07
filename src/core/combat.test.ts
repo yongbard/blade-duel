@@ -221,3 +221,14 @@ test('perfect 피하기 뒤 0.6초는 빈틈: 적 후딜이 길어지고 막지 
   sim(d, 1.2, [{ kind: 'attack', at: 0.95 }]);
   expect(d.enemy.hp).toBe(52);
 });
+
+test('이미 무너진 적이 연타로 체력 0 이 되면 시간이 지나도 일어나지 않는다', () => {
+  const d = createDuel(P, E);
+  d.enemy.posture = 57; d.enemy.lastPostureGain = 0; d.enemy.hp = 16;
+  // 첫 베기(0.19)에 자세가 차서 무너지고, 미리 눌러 둔 둘째 베기가 무너진 적의 체력을 0 으로
+  sim(d, 1.0, [{ kind: 'attack', at: 0.01 }, { kind: 'attack', at: 0.1 }]);
+  expect(d.enemy.hp).toBe(0);
+  const ev = sim(d, 4.0);
+  expect(kinds(ev, 'enemy')).not.toContain('recovered');
+  expect(d.enemy.pose).toBe('broken');
+});

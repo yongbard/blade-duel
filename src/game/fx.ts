@@ -35,7 +35,8 @@ export function createFx(stage: Stage, clock: Clock): Fx {
     ps.blendMode = blend;
     ps.manualEmitCount = count;
     ps.targetStopDuration = 0.5;
-    ps.disposeOnStop = true;
+    // disposeOnStop 은 같이 쓰는 점 텍스처까지 지운다. 끝나면 텍스처는 남기고 입자만 지운다
+    ps.onStoppedObservable.addOnce(() => ps.dispose(false));
     ps.start();
   }
   const sparks = (at: Vector3, n: number) => burst(at, n, new Color4(1, 0.95, 0.7, 1), new Color4(1, 0.55, 0.15, 1), 4, 0.07);

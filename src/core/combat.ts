@@ -225,6 +225,7 @@ function onTimer(d: Duel, side: Side, ev: DuelEvent[]) {
       else rest(f, t);
       return;
     case 'broken':
+      if (side === 'enemy' && f.hp <= 0) { f.until = Infinity; return; }   // 무너진 뒤 체력 0 이 됐으면 일격을 기다린다
       f.posture = f.def.maxPosture * 0.5; f.lastPostureGain = t;
       ev.push({ kind: 'recovered', side });
       rest(f, t);

@@ -30,3 +30,8 @@ export function advance(c: Clock, realDt: number, pending: Pending[], frameReal:
   c.t = t0 + total;
   return { steps };
 }
+
+/** 화면이 숨으면(전화, 앱 전환) 쌓인 누름은 버리고 막기는 놓은 것으로 한다. 손을 뗀 신호(pointercancel, keyup)가 안 올 수 있어서 */
+export function releaseOnHide(real: number): Pending[] {
+  return [{ kind: 'guardUp', real }];
+}
