@@ -16,7 +16,7 @@ export function createStage(canvas: HTMLCanvasElement, backdrop: string | null):
   scene.ambientColor = new Color3(0.3, 0.3, 0.32);
 
   // 나는 왼쪽 앞, 적은 오른쪽 안에 보이게: 내 뒤 오른쪽 위에서 둘 사이를 본다
-  const camera = new ArcRotateCamera('cam', -Math.PI / 2 + 0.42, 1.25, 3.4, new Vector3(0, 1.0, GAP * 0.55), scene);
+  const camera = new ArcRotateCamera('cam', -Math.PI / 2 + 0.5, 1.12, 4.6, new Vector3(0, 0.95, GAP * 0.6), scene);
   camera.minZ = 0.05;
   camera.fov = 0.9;
 

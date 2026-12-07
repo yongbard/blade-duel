@@ -1,4 +1,14 @@
-import { MeshoptCompression } from '@babylonjs/core';
+import { Matrix, MeshoptCompression, Vector3 } from '@babylonjs/core';
+import { createDuel, type Duel, type DuelEvent, step } from './core/combat';
+import { createBrain, think, type Brain } from './core/ai';
+import { type EnemyDef, PLAYER } from './core/enemies';
+import { nextEnemy, runResult, startRun, winFight, type Run } from './core/run';
+import { loadSave, recordRun } from './core/save';
+import { advance, type Clock, type Pending } from './game/loop';
+import { loadFighter, type FighterView } from './game/fighter';
+import { createStage } from './game/stage';
+import { createHud } from './ui/hud';
+import { nextScreen, resultScreen, titleScreen } from './ui/screens';
 
 // 모델은 meshopt 로 압축돼 있다 (npm run assets). 디코더는 CDN 대신 우리 사이트에서 받는다
 MeshoptCompression.Configuration = { decoder: { url: new URL('meshopt_decoder.js', document.baseURI).href } };
@@ -9,5 +19,110 @@ if (q.has('anim') || q.has('pose')) {
   const { debugView } = await import('./game/debug');
   await debugView(canvas, q);
 } else {
-  document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;display:grid;place-items:center;font-size:28px">칼끝 결투</div>');
+  await game();
+}
+
+async function game() {
+  const stage = createStage(canvas, null);
+  const pending: Pending[] = [];
+  const hud = createHud((kind, real) => pending.push({ kind, real }));
+  const player = await loadFighter(stage, 'swordsman', 'long', 'player');
+
+  // 한 결투의 상태 (fight 가 null 이면 결투 중이 아님)
+  let fight: { duel: Duel; brain: Brain; def: EnemyDef; speed: number; enemy: FighterView; finishers: number; endAt: number | null } | null = null;
+  let run: Run;
+  const clock: Clock = { t: 0, scale: 1, pausedUntil: 0 };
+  let lastReal = performance.now() / 1000;
+
+  // 탭이 숨으면 멈추고, 돌아오면 그 사이 시간은 버린다
+  document.addEventListener('visibilitychange', () => { lastReal = performance.now() / 1000; pending.length = 0; });
+
+  async function startFight() {
+    const { def, speed, hpScale } = nextEnemy(run);
+    const scaled: EnemyDef = { ...def, maxHp: Math.round(def.maxHp * hpScale) };
+    hud.show(false);
+    const [enemy] = await Promise.all([
+      loadFighter(stage, def.model, def.weapon, 'enemy'),
+      nextScreen(def.name, run.streak, def.boss, run.streak > 0),
+    ]);
+    fight?.enemy.dispose();
+    const duel = createDuel(PLAYER, scaled);
+    duel.player.hp = run.playerHp;
+    clock.t = 0; clock.scale = 1; clock.pausedUntil = 0;
+    fight = { duel, brain: createBrain(Date.now() + run.streak), def: scaled, speed, enemy, finishers: 0, endAt: null };
+    hud.setEnemy(def.name, run.streak);
+    hud.show(true);
+    pending.length = 0;
+    lastReal = performance.now() / 1000;
+  }
+
+  function onEvents(events: DuelEvent[]) {
+    const f = fight!;
+    for (const e of events) {
+      player.onEvent(e); f.enemy.onEvent(e);
+      if (e.kind === 'telegraph') f.enemy.setTelegraph(true, e.attack.danger);
+      if (e.kind === 'hit' && e.side === 'player') hud.hurt();
+      if (e.kind === 'finisher') f.finishers += 1;
+      if (e.kind === 'dead') f.endAt = performance.now() / 1000 + 1.2;   // 쓰러지는 모습을 잠깐 보여 준다
+    }
+  }
+
+  async function endFight() {
+    const f = fight!, won = f.duel.enemy.pose === 'dead';
+    f.endAt = Infinity;   // 다음 결투를 준비하는 동안 이 결투는 멈춰 둔다
+    if (won) {
+      winFight(run, f.duel.player.hp, f.finishers);
+      await startFight();
+      return;
+    }
+    run.finishers += f.finishers;
+    hud.show(false);
+    fight = null;
+    const res = runResult(run), saved = recordRun(res);
+    await resultScreen(res, saved.best);
+    newRun();
+  }
+
+  function newRun() {
+    run = startRun(Date.now());
+    run.playerHp = PLAYER.maxHp;
+    void startFight();
+  }
+
+  /** 3D 위치 → 화면(CSS 픽셀) 위치 */
+  const project = (p: Vector3) => {
+    const w = stage.engine.getRenderWidth(), h = stage.engine.getRenderHeight();
+    const v = Vector3.Project(p, Matrix.IdentityReadOnly, stage.scene.getTransformMatrix(), stage.camera.viewport.toGlobal(w, h));
+    const k = canvas.clientWidth / w;
+    return { x: v.x * k, y: v.y * k };
+  };
+
+  stage.engine.runRenderLoop(() => {
+    const now = performance.now() / 1000;
+    const dt = now - lastReal;
+    lastReal = now;
+    const f = fight;
+    if (f && !f.endAt) {
+      const { steps } = advance(clock, dt, pending.splice(0), now);
+      for (const s of steps) {
+        onEvents(think(f.brain, f.duel, f.def, f.speed));
+        onEvents(step(f.duel, s.dt, s.inputs));
+        if (f.endAt) break;
+      }
+    } else pending.length = 0;
+    if (f) {
+      if (f.duel.enemy.pose !== 'windup') f.enemy.setTelegraph(false, false);
+      player.showPose(f.duel.player, f.duel.t);
+      f.enemy.showPose(f.duel.enemy, f.duel.t);
+      hud.update(f.duel);
+      const e = f.duel.enemy;
+      const mark = e.pose === 'broken' ? 'finish' : e.pose === 'windup' && e.attack?.danger ? 'danger' : null;
+      if (mark) { const p = project(f.enemy.headPos()); hud.marker(mark, p.x, p.y); } else hud.marker(null);
+      if (f.endAt && now >= f.endAt) void endFight();
+    }
+    stage.scene.render();
+  });
+
+  await titleScreen(loadSave().best);
+  newRun();
 }
