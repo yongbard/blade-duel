@@ -6,7 +6,7 @@ import {
   ShadowGenerator, StandardMaterial, Texture, Vector3,
 } from '@babylonjs/core';
 import { makeRng } from '../core/rng';
-import { pixelArt } from './pixel';
+import { applyLook, type Look, lookFromUrl } from './look';
 
 export const GAP = 1.9;   // 공격 동작이 앞으로 크게 숙여서 1.6 이면 겹친다
 
@@ -73,24 +73,24 @@ export function createStage(canvas: HTMLCanvasElement, backdrop: string | null):
   scene.fogDensity = 0.06;
   scene.fogColor = MIST;
 
-  const px = new URLSearchParams(location.search).get('pixel'), pixel = px !== null;   // ?pixel 또는 ?pixel={세로 픽셀 수}
-  post(scene, camera, pixel);
-  if (pixel) pixelArt(engine, scene, camera, Number(px) || undefined);
+  const look = lookFromUrl();
+  post(scene, camera, look);
+  applyLook(look, engine, scene, camera);
   addEventListener('resize', () => engine.resize());
   return { engine, scene, camera, shadow };
 }
 
 /** 영화 같은 화면: 색 압축(ACES)·대비·빛 번짐·가장자리 어둡게·필름 낟알 */
-function post(scene: Scene, camera: ArcRotateCamera, pixel: boolean) {
+function post(scene: Scene, camera: ArcRotateCamera, look: Look) {
   const p = new DefaultRenderingPipeline('look', true, scene, [camera]);
   p.samples = 1;
-  p.fxaaEnabled = !pixel;   // 픽셀 화면은 번지지 않게
+  p.fxaaEnabled = look !== 'pixel' && look !== 'palette';   // 픽셀 화면은 번지지 않게
   p.bloomEnabled = true;
   p.bloomThreshold = 0.8;
   p.bloomWeight = 0.4;
   p.bloomKernel = 48;
   p.bloomScale = 0.5;
-  p.grainEnabled = !pixel;
+  p.grainEnabled = look === 'smooth' || look === 'ink';
   p.grain.intensity = 5;
   p.grain.animated = true;
   const ip = p.imageProcessing;

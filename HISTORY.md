@@ -68,3 +68,5 @@
 - 고친 것: 후처리 화면에서는 하늘색을 선형 값으로 줘야 안개 낀 땅 끝과 이어짐(안 그러면 지평선에 띠).
 - 확인: PC Chrome 1920x855 에서 약 95fps. 시험 83개, 빌드. 전후 화면 data/gen/look/before.jpg, after_pose.jpg, after_fight.jpg. 폰 fps 는 아직 모름.
 - 픽셀아트 화면 시험(src/game/pixel.ts, 주소에 ?pixel 또는 ?pixel={세로 픽셀 수}, 기본 300): 낮은 해상도로 그려 또렷하게 키움, 깊이 차이 윤곽선, 밝기만 14단계. 사용자 의견 "캐릭터가 찰흙 같다" 에 대한 시험. 기본 화면은 그대로. 화면 data/gen/look/pixel300.jpg, pixel420.jpg.
+- 화면 기법 비교(results/2026-12-08-look-compare.md, 그림 results/look/): 매끈 3D, 픽셀 300·420, 색표 픽셀(24색 + 격자 섞기), 셀 셰이딩, 수묵화를 주소 ?look={pixel|palette|toon|ink}(&lines=) 로 바꿀 수 있게 함(src/game/look.ts, pixel.ts 대체). 기본 화면은 그대로.
+- Pixelcore(repos/pixelcore, xikhar/pixelcore 0.2.0, MIT) 시험: 장면을 코드로 손수 조립하는 2D 엔진. 이 PC Chrome 기본(D3D11)에서는 합성 셰이더 연결 실패로 기본 예제도 안 뜸, Vulkan·SwiftShader 로는 뜸. 우리 장면은 밑그림까지만(data/gen/pixelcore/duel), 비교에는 저장소 갤러리 렌더를 씀.
