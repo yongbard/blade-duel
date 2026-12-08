@@ -49,14 +49,15 @@ blade_duel_261207/
 │   ├── ui/                       hud.ts(막대·버튼·표식), screens.ts(시작·다음 적·판 끝), tree.ts(트리 화면), style.css
 │   ├── sound.ts                  Web Audio 합성 효과음
 │   ├── public/                   그대로 배포되는 에셋 (npm run assets 가 씀)
-│   │   ├── assets/               swordsman.glb, sword_long·great.glb, ual1·2.glb (쓰는 칼 동작만)
+│   │   ├── assets/               swordsman.glb(원화 앞면 전체 투영, 텍스처 2048), sword_long·great.glb, ual1·2.glb (쓰는 칼 동작만)
 │   │   └── meshopt_decoder.js    압축 모델 풀개 (Babylon 이 CDN 대신 이것을 씀)
 │   └── tools/                    에셋 스크립트
 │       ├── characters.json       캐릭터마다 원화·얼굴 사각형·키·랜드마크·팔 각도
 │       ├── build_character.sh    원화 → 뼈대 심은 GLB 한 번에 (bash src/tools/build_character.sh {id})
 │       ├── optimize-assets.mjs   data/gen → src/public/assets (WebP 1024, meshopt)
 │       ├── gen3d.py              원화 → TRELLIS 무료 데모(HF Space)로 색 입힌 GLB
-│       ├── blender_face.py       원화 얼굴을 모델 얼굴 텍스처에 정면 투영
+│       ├── blender_face.py       원화를 모델 텍스처에 정면 투영 (사각형이 얼굴이면 얼굴만, 전신이면 앞면 전체)
+│       ├── blender_detail.py     색의 잔 명암 → 요철 지도(normal map)
 │       ├── blender_rig.py        Quaternius 65관절 뼈대 심기 (A 자세 팔 각도, 발바닥 z=0, 매끈하게)
 │       ├── blender_sword.py      칼(long 장검, great 대도)을 Blender 로 만들어 GLB 로
 │       └── blender_view.py       GLB 를 앞·옆·뒤·3/4 (또는 얼굴) 렌더링
