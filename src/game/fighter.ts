@@ -153,7 +153,7 @@ export async function loadFighter(stage: Stage, model: string, weapon: 'long' | 
   }
 
   function setTelegraph(on: boolean, danger: boolean) {
-    const c = !on ? Color3.Black() : danger ? new Color3(0.7, 0.04, 0.04) : new Color3(0.35, 0.16, 0.04);
+    const c = !on ? Color3.Black() : danger ? new Color3(0.3, 0.02, 0.02) : new Color3(0.12, 0.05, 0.01);   // 색 처리(노출 1.4·빛 번짐) 뒤에도 옷 무늬가 보이게 약하게
     mats.forEach(m => (m.emissiveColor = c));
   }
 

@@ -72,3 +72,5 @@
 - Pixelcore(repos/pixelcore, xikhar/pixelcore 0.2.0, MIT) 시험: 장면을 코드로 손수 조립하는 2D 엔진. 이 PC Chrome 기본(D3D11)에서는 합성 셰이더 연결 실패로 기본 예제도 안 뜸, Vulkan·SwiftShader 로는 뜸. 우리 장면은 밑그림까지만(data/gen/pixelcore/duel), 비교에는 저장소 갤러리 렌더를 씀.
 - 모델 손질 비교(swordsman_hd): Hunyuan3D 2.1 은 라이선스가 한국 제외라 쓰지 않음. 같은 TRELLIS 원본(data/gen/swordsman_src.glb)에 원화 전신 앞면 투영(blender_face.py, 사각형 515,57,898,715, 배경 번짐 막음) + 잔 명암 요철 지도(src/tools/blender_detail.py) + 텍스처 2048(characters.json tex). build_character.sh 가 detail·src 를 읽음. 결과 src/public/assets/swordsman_hd.glb(763KB), 주소 &hero=swordsman_hd. 비교 그림 results/look/10 ~ 13.
 - 사용자: 매끈 3D + 새 모델이 훨씬 낫다 → 검객 기본 모델을 새 방식으로(characters.json swordsman: 전신 사각형 515,57,898,715, tex 2048, detail). swordsman_hd 항목·에셋은 지움. src/public/assets/swordsman.glb 193KB → 763KB, 에셋 합계 1.73MB. 화면 기법(?look)은 기본 꺼짐 그대로.
+- 배포(사용자 승인): feat/look → main, push caa0d78, Actions 성공. 배포 사이트에서 대나무 숲·새 모델·불러오는 중 사라짐 확인.
+- 배포 뒤 발견: 적 공격 예고 빛(주황 emissive)이 새 색 처리(노출 1.4·빛 번짐)에 커져 적이 주황 덩어리로 보임 → 세기를 약 1/3 로(fix/telegraph). 로컬에서 예고 빛 켠 채 옷 무늬 보이는 것 확인. push 대기.
