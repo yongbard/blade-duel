@@ -18,7 +18,9 @@ export interface FighterView {
   dispose(): void;
 }
 
-const asset = (name: string) => new URL(`assets/${name}.glb`, document.baseURI).href;
+// 비교용: ?hero={모델 id} 면 검객 모델 대신 그것을 쓴다 (예: swordsman_hd)
+const HERO = new URLSearchParams(location.search).get('hero');
+const asset = (name: string) => new URL(`assets/${name === 'swordsman' && HERO ? HERO : name}.glb`, document.baseURI).href;
 
 let library: Promise<AnimationGroup[]> | null = null;
 function animLibrary(stage: Stage) {

@@ -20,6 +20,7 @@ ci = bpy.data.images.load(concept_path)
 CW, CH = ci.size
 C = np.array(ci.pixels[:], dtype=np.float32).reshape(CH, CW, 4)[::-1]  # 위가 0 인 행으로
 dark = C[..., :3].sum(2) < 720 / 255   # 흰 배경이 아닌 곳 = 캐릭터
+C = np.concatenate([C, dark[..., None].astype(np.float32)], -1)   # 5번째 칸: 캐릭터 몫 (실루엣이 조금 어긋나도 흰 배경을 칠하지 않게)
 ys, xs = np.where(dark)
 cx0, cx1, cy0, cy1 = xs.min(), xs.max(), ys.min(), ys.max()
 
@@ -39,7 +40,7 @@ def sample(px, py):
     x0 = np.clip(np.floor(px).astype(int), 0, CW - 2); y0 = np.clip(np.floor(py).astype(int), 0, CH - 2)
     fx = (px - x0)[..., None]; fy = (py - y0)[..., None]
     c = C[y0, x0] * (1 - fx) * (1 - fy) + C[y0, x0 + 1] * fx * (1 - fy) + C[y0 + 1, x0] * (1 - fx) * fy + C[y0 + 1, x0 + 1] * fx * fy
-    return c[..., :3]
+    return c[..., :3], c[..., 4]   # 색, 캐릭터 몫(배경이면 0)
 
 
 uv = np.zeros((len(me.loops), 2))
@@ -72,7 +73,9 @@ for t in me.loop_triangles:
     wgt = (edge * np.clip((-n.y - 0.2) / 0.5, 0, 1))[..., None]
     rows, cols = np.clip(gy.astype(int), 0, TH - 1), np.clip(gx.astype(int), 0, TW - 1)
     old = T[rows, cols, :3]
-    new = old * (1 - wgt) + (np.array([1.0, 0, 0]) if 'DEBUG' in __import__('os').environ else sample(qx, qy)) * wgt
+    col, inner = sample(qx, qy)
+    wgt = wgt * np.clip((inner[..., None] - 0.5) * 2, 0, 1)
+    new = old * (1 - wgt) + (np.array([1.0, 0, 0]) if 'DEBUG' in __import__('os').environ else col) * wgt
     T[rows[inside], cols[inside], :3] = new[inside]
     painted += int(inside.sum())
 print('FACE texels', painted, 'texture', TW, TH)

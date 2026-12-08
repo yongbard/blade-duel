@@ -32,12 +32,13 @@ async function write(src, dst, prep, { compress = true } = {}) {
   console.log(`${src.padEnd(40)} ${kb(src)} → ${dst.padEnd(36)} ${kb(dst)}`);
 }
 
-const webp1024 = doc => doc.transform(textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024] }));
+const webp = (size = 1024) => doc => doc.transform(textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [size, size] }));
+const webp1024 = webp();
 
-for (const { id } of JSON.parse(fs.readFileSync('src/tools/characters.json', 'utf8'))) {
+for (const { id, tex } of JSON.parse(fs.readFileSync('src/tools/characters.json', 'utf8'))) {
   const src = `data/gen/${id}_rig.glb`;
   if (!fs.existsSync(src)) { console.log(`${src} 없음 — 건너뜀`); continue; }
-  await write(src, `${OUT}/${id}.glb`, webp1024);
+  await write(src, `${OUT}/${id}.glb`, webp(tex));   // tex: 캐릭터마다 텍스처 크기 (기본 1024)
   await write(src, `data/gen/${id}_1024.glb`, webp1024, { compress: false });
 }
 for (const kind of ['long', 'great']) await write(`data/gen/sword_${kind}.glb`, `${OUT}/sword_${kind}.glb`);
