@@ -44,6 +44,7 @@ blade_duel_261207/
 │   │   ├── fighter.ts, anims.ts  모델·칼·동작(pose → 동작, 칼이 닿는 비율 ANIM_HIT)
 │   │   ├── loop.ts               실제 시간 → 전투 시간 조각(1/120초, 멈춤·느린 화면)
 │   │   ├── fx.ts                 화면 멈춤·불꽃·흔들림·일격 느린 화면
+│   │   ├── look.ts               화면 기법 시험 ?look={pixel|palette|toon|ink} (기본은 매끈한 3D)
 │   │   └── debug.ts              확인 화면 ?anim={동작}&t={비율} 또는 ?pose={자세}
 │   ├── ui/                       hud.ts(막대·버튼·표식), screens.ts(시작·다음 적·판 끝), tree.ts(트리 화면), style.css
 │   ├── sound.ts                  Web Audio 합성 효과음
@@ -63,6 +64,8 @@ blade_duel_261207/
 │   ├── concept/                  원화 (01_swordsman.png)
 │   └── gen/                      3D 생성물·확인 그림
 ├── docs/                         설계, 계획, 이미지 목록·프롬프트
+├── results/                      화면 기법 비교(2026-12-08-look-compare.md, look/ 그림)
+├── repos/pixelcore/              시험해 본 2D 픽셀 엔진 (git 에 안 넣음)
 ├── archive/spike/viewer.html     2026-12-07 3D 시험 화면
 └── conversations/                대화 기록
 ```
